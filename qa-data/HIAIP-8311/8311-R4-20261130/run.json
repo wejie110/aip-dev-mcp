@@ -1,0 +1,118 @@
+{
+  "requirement": {
+    "jira_no": "HIAIP-8311",
+    "related_jira": [],
+    "title": "味德丰-移动POS增加称重码",
+    "customer": "味德丰",
+    "category": "商品主数据",
+    "version": "4.3.1",
+    "requester": "程庆辉",
+    "owner": "刘伟杰",
+    "team": [],
+    "services": [
+      "aip-data-trans",
+      "aip-sale"
+    ],
+    "sd_doc_path": "D:\\histoneGitFiles\\aip-doc\\sd\\4.3.1\\SD20261127_HIAIP-8311_移动POS增加称重码.md",
+    "accept_basis": "SD 口径修正（接口表按 VALUES 覆盖、不回查库内）+ 库内现状复核",
+    "desc_src": "SD §需求描述",
+    "desc_md": "移动 POS 按称重码识别称重商品，称重码在 cmp 商品主数据维护，中台取回后同步到 vctl_posplu.WeightCode（优先 weigh_code，为空回落 udp8；两者都空按空值覆盖）。",
+    "design_md": "两库 plu_info 各加 weigh_code；datatrans 侧 DTO/实体加 weighCode；sale 侧实体加 weighCode，upsertPluCom/updatePlu 各加 weightCode 入参，insertList 补 weigh_code 列，三处均按 VALUES(...) 覆盖。",
+    "status": "accepted_with_risk",
+    "final_verdict": "pass_with_risk",
+    "verdict_note": "三条入口（datatrans 拉取、对接方主动推送、sale 旧模式）实测通过，存量 udp8 商品无回归；C03 按最终口径重判通过、F01 接受现状。遗留 F02（称重码 >50 位会让该商品整条同步失败）为非阻断风险，POS 端实际显示未在联调环境覆盖。"
+  },
+  "scope_items": [
+    {
+      "item_type": "mq",
+      "item_code": "sale.mq.plu",
+      "item_name": "商品主数据订阅与 POS 接口表赋值",
+      "service": "aip-sale",
+      "entry": "PluRepository#saveFromDataCollect → IPluInfoDao#upsertPluCom",
+      "impl_class": "com.histone.cloud.sale.repositories.PluRepository",
+      "db_tables": "aip4_sale.plu_info / aip4_sale.vctl_posplu",
+      "doc_section": "SD §设计合规 空值和极端情况",
+      "in_scope": 1,
+      "skip_reason": null
+    }
+  ],
+  "run": {
+    "run_no": "8311-R4-20261130",
+    "run_type": "apitest",
+    "round_no": 4,
+    "title": "第4轮·口径修正后重判 C03（报文不带 weighCode）",
+    "env": "库内现状复核：MySQL 10.18.8.195（aip4_sale）；未改代码、未重启服务（回退后代码与运行版本一致）",
+    "code_version": "工作区未提交（11 个文件；空值按 VALUES 覆盖版本，与线上运行版本一致）",
+    "operator": "Hermes",
+    "reviewer": "刘伟杰",
+    "started_at": "2026-11-30 13:30:00",
+    "finished_at": "2026-11-30 13:32:00",
+    "verdict": null,
+    "summary_md": "C03 口径修正后重判：业务确认接口表与其他字段一致按 VALUES(WeightCode) 覆盖，报文不带称重码即写空、不回查库内。现查 TEST8312：plu_info.weigh_code 保留 C2-CODE（MP 非空策略）、vctl_posplu.WeightCode 为空，符合最终口径，判定由 FAIL 改为 PASS。"
+  },
+  "findings": [
+    {
+      "finding_no": "F01",
+      "finding_type": "impl_decision",
+      "severity": "major",
+      "title": "报文不带 weighCode 时接口表按空值覆盖、库内保留旧值（按最终口径接受）",
+      "location": "PluRepository#saveFromDataCollect + IPluInfoDao#upsertPluCom",
+      "basis": "业务口径（2026-11-30 二次确认）：与其它字段一致用 WeightCode = VALUES(WeightCode)，报文不带即写空，不回查库内值",
+      "expectation": "报文不带 weighCode → vctl_posplu.WeightCode 按空值覆盖；plu_info.weigh_code 保留旧值（MP 非空策略，既有行为）",
+      "actual": "现查 TEST8312：sale.weigh_code=C2-CODE、vctl.WeightCode=NULL，与口径一致",
+      "impact": "仅影响存量商品更新时报文漏传称重码的场景，写空符合业务口径",
+      "suggestion": "不改代码；SD 已同步为「按空值覆盖、与其它字段一致」",
+      "status": "accepted_asis",
+      "evidence": [
+        {
+          "kind": "sql",
+          "title": "C03 复核",
+          "file": "evidence/c03-recheck.txt"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_key": "C03",
+      "scope_code": "sale.mq.plu",
+      "title": "报文不带 weighCode：接口表按空值覆盖、库内保留旧值",
+      "category": "boundary",
+      "priority": "P0",
+      "precondition": "库内 weigh_code 已有值（C2-CODE）；口径已确认按 VALUES 覆盖",
+      "input_template": "同 pluCode 推一条不含 weighCode 的报文",
+      "expected": "vctl_posplu.WeightCode 按空值覆盖；sale.plu_info.weigh_code 保留原值（MP 非空策略）；不回查库内值",
+      "source": "defect_regression",
+      "sd_ref": "SD §设计合规 空值和极端情况",
+      "runs": [
+        {
+          "seq": 2,
+          "verdict": "PASS",
+          "cost_ms": 200,
+          "input_json": "{\"pluCode\":\"TEST8312\"}（无 weighCode 键）",
+          "expected_snapshot": "sale.weigh_code=C2-CODE；vctl.WeightCode=NULL",
+          "actual_json": "sale.weigh_code=C2-CODE；vctl_posplu.WeightCode=NULL、DATASTATUS=2",
+          "assertion": "与最终口径一致（第 1 轮同用例按旧文档口径判 FAIL，口径修正后重判 PASS）",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "C03 现状复核",
+              "file": "evidence/c03-recheck.txt"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": [],
+  "notes": [
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "decision",
+      "content": "C03 重判依据：接口表 WeightCode 与其它字段一致使用 VALUES(...) 覆盖，报文不带称重码即写空，不回查库内 weigh_code；plu_info 保留旧值是 MP 非空策略的既有行为。",
+      "created_at": "2026-11-30 13:32:00"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+========== 1. PAY100 微信（merchant-flag=1, terminal_id=037639969）==========
+URL: https://ibsbjstar.ccb.com.cn/CCBIS/B2CMainPlat_00_BEPAY?MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&ccbParam=aTPN9tmvHM6CP%2F7wkoS6sRhsaY1Wu2KXuCZx%2C64X1VayWlqTTssSOl%2Fqx7kFQOjxjuLN4278bQ%2FicBXTtlSiRCS4GAmG924tdXqVY7pSTkdb6eGYgFjaNXabqUtw%2CPBt0z%2FOv5cXkgE4iYcvB2kFa7USahud2ZJvWgucvZyV33Q2%2CvUXO1%2CgA8GK6vYRWhR3Wn3QcaWOR2TbzwNdMut42Z1snhO4XNmzIPoEuoARUyXR%2F28Lvd4L6uzeqM0iNHNTlt%2CXJfNUa4kbmpfKFsHdd4wOZ%2CFPqWkguOQgIHA5t7rK2YV8tacATHilbTdYHSBvf5WG06ETZeRhw5hucYQAphClB7GWSWCAq6wL%2FbWYik0P0qXAXJHwza06BMkgLcRHrsWpwU3ICNcS04BlCYIz5odTVBwxzsxhZPueUFY%2Fw9hKhPLfG9uT%2CfvHWrT7DdeJWn3QcaWOR2RafdBxpY5HZFp90HGljkdkWn3QcaWOR2S%2CBDmIxgCgR1gelyJhUpbnjR4qyCPVPtuWfruxbGWwU7f209kCUMoQCndUVUocr4HAZLY%2CsdyMz0g51jPhwTuz%2CwkglYi1s2G2tMH8orZ7dHHAp4Oz5tN0rdoTPibz3Ke4lJJKZsY20sGAExhUldE%2CA%2C7SpHLPHJH6NOl04A1Buteys9T5t%2CtYi3A5oSPrPd5fFmVU0IW2YoI%2FDr%2C2PqqKC6LnnfL%2CbO8KtLm2eSmCBGOMuveMhPu2lqShrpZ6ymS6WCvYy%2FEsJaySBvwCyaCMD7I%2CFauf6jVoXhc%2C08q66BrHJP9jyDSxnJvk1P%2Cpm481hIKqHmjyTlW33fYnivL3XCV0w42ulAKq984mAUk7luWoMDI51NELL%2CBFtgAl4slIOdYz4cE7s1B0GUYdm%2FAupVTMXJ%2F%2FLFTmJnELJ0jo6VmW1XtDttNS54ceYQHU8srtk9shqB436G6fFHZ9urEk0aQTfFnwCY5%2FEwlHEZ9Fn504bf95TvtOj80A2JUlIfu4Rx06hbrqcFka1SdQVLyyqO%2CfzPpQjUyBv%2FXleSHVtd3tc95w33DVgusJ8XAcLeTrlJleIXoX8643Igi9jD3VZQhfejFMp%2CRKonvfu73vgwK2%2FATPLPLqeIoyjPbBM%2CY%3D
+[微信] 解密参数串: TXCODE=PAY100&MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&MERFLAG=1&ORDERID=JSB1795681096242&QRCODE=134737690209713402&AMOUNT=12.50&RETURN_FIELD=11000000000000000000&REMARK1=吉麦隆测试门店&detail={"goods_detail":[{"goods_id":"2024815","goods_name":"家乐减油凉拌汁调味料（椒麻）","quantity":2,"price":888},{"goods_id":"2024816","goods_name":"家乐0脂凉拌汁调味料（鲜爽）","quantity":1,"price":362}]}&SIGN=227009e95b29ced34dd4af562ba7aa9e
+[微信] SIGN 校验: 通过
+[微信] TERMNO1 是否存在: false ; TERMNO2 是否存在: false
+
+========== 2. PAY100 支付宝 ==========
+[支付宝] 解密参数串: TXCODE=PAY100&MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&MERFLAG=1&ORDERID=JSB1795681096885&QRCODE=134737690209713402&AMOUNT=12.50&RETURN_FIELD=11000000000000000000&REMARK1=吉麦隆测试门店&goods_detail_ali=[{"goods_id":"2024815","alipay_goods_id":"2024815","goods_name":"家乐减油凉拌汁调味料（椒麻）","quantity":2,"price":8.88},{"goods_id":"2024816","alipay_goods_id":"2024816","goods_name":"家乐0脂凉拌汁调味料（鲜爽）","quantity":1,"price":3.62}]&SIGN=9e64c9952feb3f22543e0df1bbb2abd4
+[支付宝] SIGN 校验: 通过
+[支付宝] TERMNO1 是否存在: false ; TERMNO2 是否存在: false
+
+========== 3. PAY101 查询 ==========
+URL: https://ibsbjstar.ccb.com.cn/CCBIS/B2CMainPlat_00_BEPAY?MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&ccbParam=aTPN9tmvHM6CP%2F7wkoS6sRhsaY1Wu2KXUzp5rVUTJ56yWlqTTssSOl%2Fqx7kFQOjxjuLN4278bQ%2FicBXTtlSiRCS4GAmG924tdXqVY7pSTkdb6eGYgFjaNXabqUtw%2CPBt0z%2FOv5cXkgE4iYcvB2kFa7USahud2ZJvWgucvZyV33Q2%2CvUXO1%2CgA8GK6vYRWhR3Wn3QcaWOR2TbzwNdMut42Z1snhO4XNmzIPoEuoARUyXR%2F28Lvd4L6uzeqM0iNHNT9HwmAc1muz5Zpk0%2CrMLh8UB1z8s3rSSU6jl5yZE4Tpl7HDxmeCZvDSLy3qmvUFch5BBHY24wCDHCPH1Iz3LYuO3eUz6qOwdBcaZ8ht9DkL8PtitYPJglXakham34xsiCFe4jp8Mz5yCGmN9PvoiXyVp90HGljkdkWn3QcaWOR2RafdBxpY5HZFp90HGljkdk12%2CfEmMlDxzSDJyjEDZvNjWZscwCii1%2CZ%2FP%2CqvPSXdsDtu0LS9QlI1gK212arPKPEg6%2C47mQyDP3gyhQcmiryVVJnfpgtj7Rm%2CPFUpjwi4U%3D
+[查询] 解密参数串: TXCODE=PAY101&MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&MERFLAG=1&ORDERID=JSB20261126160001&QRYTIME=1&QRCODETYPE=2&RETURN_FIELD=11000000000000000000&SIGN=a30a39719532e3a1a2eac9f28659dc87
+[查询] SIGN 校验: 通过
+[查询] TERMNO1 是否存在: false ; TERMNO2 是否存在: false
+
+========== 4. merchant-flag=2 三段终端（回归：一期行为）==========
+[线下三段] 解密参数串: TXCODE=PAY100&MERCHANTID=105000154118026&POSID=037639969&BRANCHID=340000000&MERFLAG=2&TERMNO1=1050001541180260011&TERMNO2=10745351&ORDERID=JSB1795681096900&QRCODE=134737690209713402&AMOUNT=12.50&RETURN_FIELD=11000000000000000000&REMARK1=吉麦隆测试门店&SIGN=9fece0fc6dbf524770ede75804239b66
+[线下三段] SIGN 校验: 通过
+[线下三段] TERMNO1 是否存在: true ; TERMNO2 是否存在: true
+
+========== 5. 特殊字符 & 超长截断（30 条）==========
+30 条商品输出长度: 1929
+首条商品节点: {"goods_detail":[{"goods_id":"1000000","goods_name":"%E5%AE%B6%E4%B9%90%23%E5%87%89%E6%8B%8C%E6%B1%81%26500ml%E5%A4%A7%E7%93%B6%E8%A3%85","quantity":1,"price":100},{"good
+实际保留商品数: 13 / 30（JSON 上限 2000 字符）
+
+========== 6. 真实 HTTP POST 建行网关 ==========
+HTTP 200 返回: <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><title>中国建设银行 个人网上银行</title><meta http-equiv="Content-Type" content="text/html;  charset=utf-8"/></head><body>	ccbParam deciphering fail. is null</body></html>

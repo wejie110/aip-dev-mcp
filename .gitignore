@@ -1,3 +1,24 @@
 __pycache__/
 *.pyc
+*.pyo
+.DS_Store
+
+# 连接配置（含密码）
 config.yaml
+deploy/env.bat
+
+# 虚拟环境
+.venv/
+venv/
+
+# 运行日志
+logs/
+*.log
+
+# 大体积证据（保留 run.json 与文本证据）
+qa-data/**/evidence/*.zip
+qa-data/**/evidence/*.tar.gz
+
+# evidence 里的临时脚本含明文连接密码（MySQL/MQ），不进公开仓库；
+# 本地保留可复现，确需入库请先把密码换成占位符
+qa-data/**/evidence/*.py

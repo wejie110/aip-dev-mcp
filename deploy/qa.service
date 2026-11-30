@@ -1,0 +1,30 @@
+# systemd 常驻单元。放到 /etc/systemd/system/aip-qa.service
+#
+#   sudo cp deploy/qa.service /etc/systemd/system/
+#   sudo vi /etc/aip-dev-mcp.env          # 写数据库连接（chmod 600）
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now aip-qa
+#   systemctl status aip-qa
+#   journalctl -u aip-qa -f
+#
+# 前提：工程放在 /opt/aip-dev-mcp，且已执行过 deploy/setup.sh
+[Unit]
+Description=HIAIP qa platform board (8899)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aip
+WorkingDirectory=/opt/aip-dev-mcp
+# 数据库连接放独立文件，不写进仓库
+EnvironmentFile=/etc/aip-dev-mcp.env
+ExecStart=/opt/aip-dev-mcp/.venv/bin/python3 -m qa serve --host 0.0.0.0 --port 8899
+Restart=always
+RestartSec=5
+# 简单日志治理
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

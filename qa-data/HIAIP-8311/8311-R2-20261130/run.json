@@ -1,0 +1,266 @@
+{
+  "requirement": {
+    "jira_no": "HIAIP-8311",
+    "related_jira": [],
+    "title": "味德丰-移动POS增加称重码",
+    "customer": "味德丰",
+    "category": "商品主数据",
+    "version": "4.3.1",
+    "requester": "程庆辉",
+    "owner": "刘伟杰",
+    "team": [],
+    "services": [
+      "aip-data-trans",
+      "aip-sale"
+    ],
+    "sd_doc_path": "D:\\histoneGitFiles\\aip-doc\\sd\\4.3.1\\SD20261127_HIAIP-8311_移动POS增加称重码.md",
+    "accept_basis": "cmp 已返回 weighCode（3 条有值/56 条 null）+ SD 合文档 + 测试库 10.18.8.195",
+    "desc_src": "SD §需求描述",
+    "desc_md": "移动 POS 按称重码识别称重商品，称重码在 cmp 商品主数据维护，中台取回后同步到 vctl_posplu.WeightCode（优先 weigh_code，为空回落 udp8）。覆盖 datatrans 拉取、对接方主动推送、aip-sale 直接拉取三条入口。",
+    "design_md": "两库 plu_info 各加 weigh_code varchar(100)；datatrans 侧 PluInfoCmp7ResDto/PluInfoStdResDto/PluInfoEntity 加 weighCode；sale 侧实体加 weighCode，upsertPluCom/updatePlu 各加 weightCode 入参，insertList 补 weigh_code 列。",
+    "status": "fixing",
+    "final_verdict": "pass_with_risk",
+    "verdict_note": "推送/订阅与 cmp 拉取两条链路实测通过，存量无回归；F01 按业务口径接受（接口表以报文为准，不回查库内），不改代码；旧模式（SALE_PUSH_MODE=1/3）与 POS 端显示未覆盖。"
+  },
+  "scope_items": [
+    {
+      "item_type": "api",
+      "item_code": "datatrans.pull.plu",
+      "item_name": "cmp 商品主数据拉取入库",
+      "service": "aip-data-trans",
+      "entry": "POST /inner/data/publish/initial/pull → PluInfoRepository#pullAndPublishBiz → Cmp7DataClient#pullRetailPluInfo → PluInfoCmp7ResDto#toPluInfoEntity",
+      "impl_class": "com.histone.cloud.datatrans.common.dataClient.cmp7.Cmp7DataClient",
+      "db_tables": "aip4_odm.plu_info",
+      "doc_section": "SD §模块设计 环节一",
+      "in_scope": 1,
+      "skip_reason": null
+    },
+    {
+      "item_type": "mq",
+      "item_code": "sale.mq.plu",
+      "item_name": "商品主数据订阅与 POS 接口表赋值",
+      "service": "aip-sale",
+      "entry": "MainDataCollectService#collectNormalMainData → PluRepository#saveFromDataCollect → IPluInfoDao#upsertPluCom",
+      "impl_class": "com.histone.cloud.sale.repositories.PluRepository",
+      "db_tables": "aip4_sale.plu_info / aip4_sale.vctl_posplu",
+      "doc_section": "SD §模块设计 环节二/三",
+      "in_scope": 1,
+      "skip_reason": null
+    },
+    {
+      "item_type": "api",
+      "item_code": "sale.direct.plu",
+      "item_name": "aip-sale 直接拉取（旧模式）",
+      "service": "aip-sale",
+      "entry": "AsyncMethods#retrievePluInfoAsync → PluInfo#buildFromCmp7 → IPluInfoDao#insertList → TransactionMethods#genPlu → IComMapper#updatePlu",
+      "impl_class": "com.histone.cloud.sale.service.AsyncMethods",
+      "db_tables": "aip4_sale.plu_info / aip4_sale.vctl_posplu",
+      "doc_section": "SD §模块设计 环节四",
+      "in_scope": 0,
+      "skip_reason": "需把 SALE_PUSH_MODE 调为 1 或 3 并触发直接拉取，本轮环境仍为订阅模式，未切换"
+    }
+  ],
+  "run": {
+    "run_no": "8311-R2-20261130",
+    "run_type": "apitest",
+    "round_no": 2,
+    "title": "第2轮·cmp 拉取链路实测（含环境消重）",
+    "env": "本地 aip-data-trans 192.168.14.7:9706（IDEA 运行）；cmp 192.168.14.115:9089；MySQL 10.18.8.195（aip4_odm/aip4_sale）；RabbitMQ 10.18.8.195:5672",
+    "code_version": "工作区未提交（HIAIP-8311 本次改动 11 个文件，两服务已重启加载）",
+    "operator": "Hermes",
+    "reviewer": "刘伟杰",
+    "started_at": "2026-11-30 10:38:00",
+    "finished_at": "2026-11-30 10:47:00",
+    "verdict": null,
+    "summary_md": "首次触发被环境数据挡住（plu_category 三个 cls_code 重复导致 selectOne 抛 TooManyResults，整批中止），消重后重跑成功：cmp 的 3 条称重码商品（00095152/00095153/240738）在 odm.plu_info、sale.plu_info、vctl_posplu 三处取值一致；56 条 weighCode=null 的商品未产生脏值；存量 17 条 udp8 商品重刷后 WeightCode 仍等于 udp8（无回归）；拉取期间无新增错误记录。"
+  },
+  "findings": [
+    {
+      "finding_no": "F01",
+      "finding_type": "impl_decision",
+      "severity": "major",
+      "title": "报文不带 weighCode 时接口表写空、库内保留旧值（按业务口径接受）",
+      "location": "PluRepository#saveFromDataCollect + IPluInfoDao#upsertPluCom",
+      "basis": "业务口径确认（2026-11-30）：接口表按本次报文取值，报文不带称重码即视为清空，不回查库内旧值",
+      "expectation": "报文不带 weighCode 时 vctl_posplu.WeightCode 写空；sale.plu_info.weigh_code 保留旧值（仅记录，不参与取值）",
+      "actual": "实测符合：TEST8312 第三次推送不带 weighCode 后 vctl.WeightCode=NULL、sale.weigh_code 保留 C2-CODE",
+      "impact": "仅影响存量商品更新时报文漏传称重码的场景，该场景少见且写空符合业务预期",
+      "suggestion": "不改代码；SD 已同步口径（需求描述第3条、空值和极端情况、测试重点关注项、兼容性说明）",
+      "status": "accepted_asis",
+      "evidence": [
+        {
+          "kind": "sql",
+          "title": "TEST8312 三处取值",
+          "file": "evidence/../8311-R1-20261130/evidence/db-state-after-cases.txt"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_key": "C10",
+      "scope_code": "datatrans.pull.plu",
+      "title": "cmp 拉取：weighCode 落 aip4_odm.plu_info",
+      "category": "push",
+      "priority": "P0",
+      "precondition": "main_data_trans_cfg(1001).enable_pull_data=1；cmp /basedata/plu/info 返回 weighCode",
+      "input_template": "POST 192.168.14.7:9706/inner/data/publish/initial/pull",
+      "expected": "cmp 有值的 3 条商品 weigh_code 落库，值为 cmp 原值",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试说明 测试范围1",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 120000,
+          "input_json": "{\"startTime\":\"2026-09-11 10:14:59\",\"endTime\":\"2026-11-30 10:43:23\",\"limit\":500}",
+          "expected_snapshot": "odm: 00095152=test112701 / 00095153=test112703 / 240738=test1127004",
+          "actual_json": "odm.plu_info: 00095152=test112701、00095153=test112703、240738=test1127004；全表 weigh_code 非空 3 条",
+          "assertion": "映射与落库正确，填充数与 cmp 有值条数一致（3 条）",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "拉取结果快照",
+              "file": "evidence/pull-cmp-result.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C11",
+      "scope_code": "sale.mq.plu",
+      "title": "拉取数据经 MQ 同步 sale 并写入 POS 接口表",
+      "category": "push",
+      "priority": "P0",
+      "precondition": "C10 已落库并发布",
+      "input_template": "同上（MQ 自动下发）",
+      "expected": "aip4_sale.plu_info.weigh_code 与 odm 一致；vctl_posplu.WeightCode = weigh_code",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试说明 测试范围2-3",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 120000,
+          "input_json": "无额外输入",
+          "expected_snapshot": "sale 与 vctl 均为 test112701/test112703/test1127004",
+          "actual_json": "sale.plu_info.weigh_code：00095152=test112701、00095153=test112703、240738=test1127004；vctl_posplu.WeightCode 同值",
+          "assertion": "三处一致，接口表取 weigh_code 而非 udp8（这 3 条 udp8 为空）",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "拉取结果快照",
+              "file": "evidence/pull-cmp-result.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C12",
+      "scope_code": "sale.mq.plu",
+      "title": "存量等价：拉取重刷后 udp8 商品 WeightCode 不变",
+      "category": "regression",
+      "priority": "P0",
+      "precondition": "全量拉取覆盖存量商品",
+      "input_template": "SQL 比对",
+      "expected": "weigh_code 为空的存量商品，WeightCode 仍等于 udp8",
+      "source": "sd_test_item",
+      "sd_ref": "SD §平滑升级 兼容性说明",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 300,
+          "input_json": "17 条 udp8<>'' 的存量商品",
+          "expected_snapshot": "17/17 一致",
+          "actual_json": "17 条全部一致（00025=12、00064=aa、50128=95270005…）",
+          "assertion": "拉取链路对存量取值无影响",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "等价性比对",
+              "file": "evidence/pull-cmp-result.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C13",
+      "scope_code": "datatrans.pull.plu",
+      "title": "cmp 未维护称重码的商品不产生脏值",
+      "category": "no_data",
+      "priority": "P1",
+      "precondition": "同批次 56 条 weighCode=null",
+      "input_template": "同 C10",
+      "expected": "weigh_code 落空，接口表继续取 udp8；odm 填充数恰为 3",
+      "source": "manual",
+      "sd_ref": "SD §设计合规 空值",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 1000,
+          "input_json": "同 C10",
+          "expected_snapshot": "odm weigh_code 非空 = 3",
+          "actual_json": "odm.plu_info weigh_code 非空 3 条；无新增错误记录",
+          "assertion": "null 不会被写成空串或其它默认值",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "拉取结果快照",
+              "file": "evidence/pull-cmp-result.txt"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "env_db": "aip4_odm",
+      "table_name": "plu_category",
+      "data_key": "990101/9902/990201",
+      "prefix": null,
+      "row_count": 3,
+      "keyword": "环境消重：删除 2025-10-14 三条历史测试品类",
+      "cleaned": true
+    }
+  ],
+  "notes": [
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "risk",
+      "content": "首次触发（10:38:58）被环境数据挡住：aip4_odm.plu_category 中 990101/9902/990201 各 2 条，PluInfoRepository.java:101 的 selectOne 抛 TooManyResultsException，整批中止。已删除 2025-10-14 的三条历史测试品类后重跑成功；该问题与本次改动无关，属测试环境历史数据。",
+      "created_at": "2026-11-30 10:47:00"
+    },
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "risk",
+      "content": "旧模式（SALE_PUSH_MODE=1/3 + retrievePluInfoAsync）与 POS 端实际显示仍未验证；cmp 侧已确认返回 weighCode（测试环境 3 条有值）。",
+      "created_at": "2026-11-30 10:47:00"
+    },
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "discuss",
+      "content": "R1 的 F01（报文不带 weighCode 时接口表被置空，与库内 weigh_code 不一致）仍待口径决策，本轮拉取链路未涉及该场景。",
+      "created_at": "2026-11-30 10:47:00"
+    },
+    {
+      "owner_type": "finding",
+      "owner_ref": "F01",
+      "author": "刘伟杰",
+      "category": "decision",
+      "content": "F01 口径定为：接口表只按本次报文取值，报文不带 weighCode 就写空，不回查库内 weigh_code；库内保留旧值是 MP 非空策略的既有行为，不改代码。SD 文档已同步。",
+      "created_at": "2026-11-30 10:55:00"
+    }
+  ]
+}

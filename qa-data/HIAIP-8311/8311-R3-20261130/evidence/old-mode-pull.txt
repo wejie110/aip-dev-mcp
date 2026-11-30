@@ -1,0 +1,14 @@
+# HIAIP-8311 第3轮：旧模式（sale.retrievePluInfo）实测 2026-11-30 13:08
+# 验证手法：先注入错值（plu_info.weigh_code=OLD-WRONG、vctl_posplu.WeightCode=WRONG-POS），
+# 再触发旧模式拉取，看是否被 cmp 值纠正 —— 用于证明 insertList 写 weigh_code、updatePlu 取 weightCode。
+
+data_sync_record | ('1001', '2026-11-30 13:08:57', 'success')
+data_sync_record | ('1001', '2026-11-30 10:59:14', 'failed')
+sale.plu_info | ('00095152', '6002测试商品01', 'test112701', None, datetime.datetime(2026, 11, 30, 13, 9, 58))
+sale.plu_info | ('00095153', '6002测试商品02', 'test112703', None, datetime.datetime(2026, 11, 30, 13, 9, 58))
+sale.plu_info | ('240738', 'lby测试商品102803', 'test1127004', None, datetime.datetime(2026, 11, 30, 13, 9, 58))
+vctl_posplu   | ('00095152', 'test112701', '1', datetime.datetime(2026, 11, 30, 13, 9, 58))
+vctl_posplu   | ('00095153', 'test112703', '1', datetime.datetime(2026, 11, 30, 13, 9, 58))
+vctl_posplu   | ('240738', 'test1127004', '1', datetime.datetime(2026, 11, 30, 13, 9, 58))
+
+存量 udp8 与 WeightCode 不一致条数: (0,)

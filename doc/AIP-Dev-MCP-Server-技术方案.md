@@ -1,263 +1,306 @@
 # AIP Dev MCP Server 技术方案
 
-**需求提出人：** 刘伟杰
-**需求提出日期：** 2026-06-25
-**设计人：** 红豆
-**设计日期：** 2026-06-25
+| 项 | 内容 |
+|---|---|
+| 需求提出人 | 刘伟杰 · 2026-06-25 |
+| 设计人 | 红豆 · 2026-06-25 |
+| **实现更新** | **2026-11-30**（工具 3→6 个、传输支持 HTTP、并入 qa 平台同工程） |
+
+> 这份文档记录的是**已实现的系统**，不是 6 月那份设计稿。
+> 设计稿与现状的差异集中列在附录 A，避免有人照着旧稿改代码。
+> 想了解 MCP 协议本身（握手、会话、传输机制）看 `doc/MCP-原理与实战.md`；想知道怎么配客户端看 `doc/qa/组员接入.md`。
 
 ---
 
-# 需求描述
+# 一、需求描述
 
 ## 背景
 
-当前 AI 辅助开发中存在以下效率瓶颈：
+AI 辅助开发时的三个效率瓶颈：
 
-1. **API 调用依赖 Apifox 手动导出**：每次调 gateway 接口需要用户从 Apifox 复制 curl，Agent 无法自主构造请求（因签名 key 不可知）
-2. **数据库表结构需反复人工确认**：写 DDL 脚本或 entity 时，只能靠文档或猜测，缺少真实 schema 校验能力
-3. **配置项查看需切换 Nacos 控制台**：排查 SysOption 配置时需要用户开网页查
+1. **API 调用依赖 Apifox 手动导出**——每次调 gateway 接口要人工复制 curl，Agent 无法自主构造（签名 key 不可知）
+2. **数据库表结构靠猜或翻文档**——写 DDL / entity 时没有真实 schema 校验能力
+3. **配置项查看要切 Nacos 控制台**——排查 `sys_option` 时得人工开网页
 
 ## 目标
 
-构建一个 **AIP Dev MCP Server**，让 AI Agent 通过 MCP 协议直接访问 AIP 开发环境的三大基础能力：API 调用、数据库查询、配置读取。
+让 AI Agent 通过 MCP 协议直接访问 AIP 开发环境的基础能力，**且能力要暴露给团队而不只是自己**：服务端一份、所有人按 URL 接入。
+
+实现后实际提供的六个能力（原设计三个，实现过程中按需扩到六个）：
+
+| 类别 | 工具 | 解决什么 |
+|---|---|---|
+| 接口调用 | `gateway_call` | AIP Gateway 自动签名调用 |
+| 接口调用 | `starbucks_gateway_call` | 星巴克 NGBE Gateway（同签名算法，不同 IP/端口） |
+| 数据库 | `db_schema` | MySQL 任意只读 SELECT（不限于 information_schema） |
+| 数据库 | `oracle_query` | Oracle cmp6 只读查询（thick 模式） |
+| 缓存 | `redis_query` | Redis 只读命令 |
+| 配置 | `nacos_config` | Nacos 配置与服务实例查询 |
 
 ---
 
-# 需求分析
+# 二、架构
 
-## 外部接口及职能
-
-| 接口 | 方向 | 职能 |
-|------|------|------|
-| AIP Gateway | 调用（MCP → Gateway） | 调用 nsos/onsale/ocs 等业务接口，内置 MD5 签名 |
-| MySQL（aip-odm/aip-nsos 等） | 查询（MCP → DB） | 只读查 information_schema，获取表结构、字段定义 |
-| Nacos | 读取（MCP → Nacos） | 读配置项当前值，查服务列表 |
-
-## 实现思路
-
-### 架构
+## 两种运行形态，同一份代码
 
 ```
-┌──────────────┐     MCP协议      ┌─────────────────────┐
-│  AI Agent    │ ◄──────────────► │  AIP Dev MCP Server │
-│  (Hermes/    │   (stdio/HTTP)   │  (Python)           │
-│   Claude)    │                  │                     │
-└──────────────┘                  │  ┌─────────────────┐│
-                                  │  │ gateway_call    ││──► 10.18.8.195:9999
-                                  │  │ (API调用+签名)   ││   (AIP Gateway)
-                                  │  ├─────────────────┤│
-                                  │  │ db_schema       ││──► MySQL (只读)
-                                  │  │ (表结构查询)     ││   aip-odm/nsos...
-                                  │  ├─────────────────┤│
-                                  │  │ nacos_config    ││──► Nacos
-                                  │  │ (配置读取)       ││
-                                  │  └─────────────────┘│
-                                  └─────────────────────┘
+                    ┌──────────────────────────────┐
+   Hermes (WSL) ──stdio──►│                          │
+                    │   server.py              │──► MySQL (只读)
+   其他 agent ──HTTP──►│   （同一份实现）          │──► Oracle cmp6 (只读)
+                    │                          │──► Redis (只读)
+                    │                          │──► Nacos (只读)
+                    └──────────────────────────┘──► AIP / NGBE Gateway
 ```
 
-### 部署位置
+`server.run()` 不传参数 = stdio；传 `transport="streamable-http"` = HTTP。命令行开关：
 
-- 运行在开发机 WSL 或 Windows 上
-- 通过 MCP stdio transport 与 Agent 通信
-- 能访问内网 Gateway (10.18.8.195:9999)、MySQL、Nacos
+```bash
+python server.py                                        # stdio（Hermes 拉起子进程）
+python server.py --transport streamable-http --port 8901 # HTTP（对内网开放）
+```
 
----
+原设计只考虑 stdio（"本地通信，无网络暴露"）。现在两种都要，因为**服务端要给别人用**——别人不可能在你机器上拉起子进程。
 
-# 设计合规
+| 传输 | 谁用 | 为什么 |
+|---|---|---|
+| stdio | 本机 Hermes | 不依赖网络和 IP，WSL 里连 Windows 的 HTTP 要指定会变的地址，stdio 更稳 |
+| streamable-http :8901 | 组员/其他 agent | 配一个 URL 就能用，零安装 |
 
-## 异常流程
+## 部署位置
 
-| 异常场景 | 处理方式 |
-|---------|---------|
-| Gateway 不可达 | 返回错误 "Gateway unreachable: {url}"，不重试 |
-| MySQL 连接超时 | 返回错误 "DB connect timeout: {host}"，5s 超时 |
-| Nacos 不可达 | 返回错误 "Nacos unreachable: {url}" |
-| 签名 key 未配置 | 启动时校验，缺失则拒绝启动 |
-| 非 SELECT 语句 | 校验 SQL 前缀，拒绝非查询语句 |
+- **Windows 常驻** `D:\histoneGitFiles\aip-dev-mcp`，监听 `0.0.0.0:8901`，登录后自启
+- 内网可访问；**不要暴露到公网**
+- 能访问 195 的 MySQL/Redis/Nacos、157 的数据库、10.16.8.22 的 Oracle、两个 Gateway
 
-## 边界值与交互
+## 与 qa 平台的关系
 
-| 边界项 | 限制 | 处理 |
-|-------|------|------|
-| SQL 结果行数 | ≤ 500 行 | 超出截断并提示 |
-| Gateway 响应体 | ≤ 100KB | 超出截断 |
-| 连接超时 | 5s | 超时返回错误 |
+同一个工程、同一个 venv、同一份 `config.yaml`，但是**两个独立的 MCP 服务端**：
 
-## 空值和极端情况
+| 服务 | 端口 | 工具数 |
+|---|---|---|
+| qa 看板 | 8899 | —（网页） |
+| qa MCP | 8900 | 6（走查测试登记） |
+| aip-dev MCP | 8901 | 6（本文档描述的这些） |
 
-- config.yaml 缺失 → 启动失败，输出缺失项清单
-- 数据库连接池耗尽 → 单连接模式，无连接池
-
-## 防御性编程
-
-| 外部依赖 | 策略 |
-|---------|------|
-| Gateway | 超时 5s，不熔断（低频调用） |
-| MySQL | 只读账号，超时 5s，禁止写操作 |
-| Nacos | 只读，超时 5s |
-
-## 数据安全和通讯安全
-
-- MySQL 使用只读账号，禁止 INSERT/UPDATE/DELETE/DDL
-- 签名 key 存储在本地 config.yaml，不上传版本控制
-- MCP stdio transport 本地通信，无网络暴露
-
-## 模块化与解耦
-
-- 三个 tool 各自独立，共享 config 模块
-- `gateway_call` 复用 AIP Gateway 的 MD5 签名算法（已逆向）
-- `db_schema` 仅调 information_schema，不碰业务数据
-
-## 可扩展性
-
-- 后续可加：`redis_query`（查 Redis 缓存）、`log_search`（查日志）
-- Tool 注册通过装饰器，新增 tool 无需改框架代码
+不合进程的原因：工具描述会进每个客户端的上文，组员的 agent 用不上 `db_schema`/`nacos_config`，塞进去既占 token 又拉高选错工具的概率。分开跑还保留故障隔离。
 
 ---
 
-# 模块设计
+# 三、模块设计
 
-## 项目结构
+## 目录结构（实际）
 
 ```
 aip-dev-mcp/
-├── server.py              # MCP Server 入口
-├── config.yaml            # 配置文件（不入库）
-├── config.yaml.example    # 配置模板
-├── tools/
-│   ├── __init__.py
-│   ├── gateway_call.py    # Gateway API 调用
-│   ├── db_schema.py       # 数据库表结构查询
-│   └── nacos_config.py    # Nacos 配置读取
-├── utils/
-│   ├── sign.py            # MD5 签名（逆向 AIP Gateway）
-│   └── config.py          # 配置加载
-├── requirements.txt
-└── README.md
+├── server.py                 # 入口：6 个 @server.tool 注册 + 传输选择
+├── config.yaml               # 连接配置（含密码，不进 git）
+├── config.example.yaml       # 模板
+├── handlers/                 # 每个工具的入参校验与返回组装
+│   ├── gateway_call.py       #   （AIP 与星巴克共用）
+│   ├── db_schema.py
+│   ├── oracle_query.py
+│   ├── redis_query.py
+│   └── nacos_config.py
+├── clients/                  # 连接与查询
+│   ├── mysql_client.py
+│   ├── oracle_client.py      #   thick 模式，需 Instant Client
+│   ├── redis_client.py
+│   └── nacos_client.py
+├── qa/                       # qa 平台（独立 MCP + 看板，见 doc/qa/）
+├── qa-data/                  # run.json 与证据
+├── sql/                      # qa 库增量脚本
+├── deploy/                   # Windows bat/vbs 与 Linux unit
+├── doc/                      # 本文档、MCP 原理、qa/ 下三份
+└── requirements.txt
 ```
 
-## 1. gateway_call
+> 原设计的 `tools/`、`utils/` 目录未采用，实际是 `handlers/` + `clients/` 两层：handler 管协议层（校验、组装、错误文案），client 管连接与执行。
+
+## 六个工具
+
+### 1. gateway_call
 
 ```
-Tool: gateway_call
-参数:
-  - method: str        # 接口方法名，如 "nsos.getCg"
-  - biz_content: dict  # 业务参数，如 {"orgCode":"10201","billNo":"..."}
-  - app_id: str        # 可选，默认 "951413"
-返回:
-  - JSON 字符串，Gateway 原始返回
-实现:
-  1. 从 config 取 md5_key
-  2. 组装 params（app_id, charset, format, method, timestamp, version）
-  3. 签名：sorted(params)+key → MD5 → base64
-  4. POST gateway.action，form-encoded
-  5. 返回 JSON
+参数：
+  method: str       必填  接口方法名，如 "nsos.retrievePluInfo"
+  biz_content: obj  必填  业务参数
+返回：
+  Gateway 原始 JSON 字符串
+实现：
+  config.gateway 取 app_id / md5_key
+  签名 = MD5(sorted(params) + key) → base64
+  POST {url}?method=... form-encoded
 ```
 
-## 2. db_schema
+### 2. starbucks_gateway_call
+
+参数同 1，只是连 `config.starbucks_gateway`（`10.18.8.157:9889`），签名算法一致。
+
+### 3. db_schema
 
 ```
-Tool: db_schema
-参数:
-  - db: str       # 数据库名，如 "aip-odm", "aip-nsos"
-  - table: str    # 表名
-  - action: str   # "columns"(默认) | "tables" | "ddl"
-返回:
-  - columns: 字段名,类型,是否可空,默认值,注释
-  - tables: 库中所有表列表
-  - ddl: SHOW CREATE TABLE 输出
-实现:
-  1. 从 config 取对应库的连接信息
-  2. pymysql 连接（只读）
-  3. 执行 information_schema 查询
-  4. 格式化返回
+参数：
+  db: str     必填  逻辑库名（见配置映射，如 aip4_nsos / main_opr_db / qa_db）
+  query: str  必填  任意 SELECT
+返回：
+  dict 列表（列名为 key）
+实现：
+  config.databases[db] → {connection, database}
+  pymysql 执行，fetchall
 ```
 
-## 3. nacos_config
+> **与设计稿不同**：设计稿是 `db + table + action(columns/tables/ddl)`；实现改成了 `db + query`，因为固定三种 action 只能看结构，看不了数据，而排查问题 90% 要的是数据。
+
+### 4. oracle_query
 
 ```
-Tool: nacos_config
-参数:
-  - data_id: str    # 如 "aip-nsos.yml"
-  - group: str      # 如 "DEFAULT_GROUP"
-  - key: str        # 可选，指定配置中的 key（点号分隔路径）
-返回:
-  - 配置内容 YAML/JSON 字符串，或指定 key 的值
-实现:
-  1. 从 config 取 Nacos 地址和认证
-  2. HTTP GET Nacos Open API
-  3. 解析返回
+参数：
+  db: str     必填  逻辑库名（当前只有 cmp6）
+  query: str  必填  SELECT 或 WITH
+返回：
+  {rowCount, truncated, rows}
+实现：
+  python-oracledb thick 模式 → 需 Instant Client（ORACLE_CLIENT_LIB_DIR）
+  fetchmany(max_rows + 1)，超 500 行 truncated=true
 ```
 
-## 配置文件
+> Oracle 用 thick 是因为这套老版本服务端不支持 thin。Windows 上必须装 Instant Client basiclite，否则报 `DPI-1047`。
+
+### 5. redis_query
+
+```
+参数：
+  command: str  必填  只读命令：GET / HGET / HGETALL / HLEN / KEYS / SCAN 等
+返回：
+  命令原始结果
+实现：
+  config.redis 连接，写命令直接拒
+```
+
+### 6. nacos_config
+
+```
+参数：
+  action: str      必填  config（查单个）| search（搜配置）| service（查实例）
+  dataId: str      action=config 时必填
+  group: str       默认 DEFAULT_GROUP
+  keyword: str     action=search 时用
+  serviceName: str action=service 时必填
+返回：
+  配置内容或服务实例列表
+```
+
+> **与设计稿不同**：设计稿是 `data_id + group + key`（只有查单个），实现加了 `search` 和 `service` 两种 action——排查"这个配置项在哪个 dataId"和"服务有哪几个实例"时用得上。
+
+## 配置文件结构
+
+三层：`connections`（物理连接）→ `databases` / `oracle_databases`（逻辑名映射）→ 工具只认逻辑名。
 
 ```yaml
-# config.yaml（不入库）
+connections:
+  main-opr-db:   {host, port, user, password}
+  starbucks-db:  {host, port, user, password}
+  cmp6-oracle:   {host, port, sid, user, password}
 
-gateway:
-  url: "http://10.18.8.195:9999/aip-gateway/gateway.action"
-  app_id: "951413"
-  md5_key: "xxxx"  # 从 gateway Redis 获取
+databases:                    # MySQL 逻辑名 → 连接 + 库名
+  aip4_nsos:   {connection: main-opr-db, database: aip4_nsos}
+  qa_db:       {connection: starbucks-db, database: aip_qa}
+  ...
 
-databases:
-  aip-odm:
-    host: "10.18.8.x"
-    port: 3306
-    user: "readonly"
-    password: "xxxx"
-    database: "aip-odm"
-  aip-nsos:
-    host: "10.18.8.x"
-    port: 3306
-    user: "readonly"
-    password: "xxxx"
-    database: "aip-nsos"
+oracle_databases:             # Oracle 逻辑名 → 连接 + 默认 schema
+  cmp6: {connection: cmp6-oracle, schema: HICMPYZNEW}
 
-nacos:
-  url: "http://10.18.8.x:8848"
-  username: "nacos"
-  password: "xxxx"
+redis:  {host, port, password, database}
+nacos:  {url, namespace, username, password}
+gateway: {url, app_id, md5_key}
+starbucks_gateway: {url, app_id, md5_key}
 ```
+
+这样同一个物理连接可以映射多个库，不同项目用不同逻辑名，工具里写错逻辑名会返回"未知数据库 + 已配置列表"。
 
 ---
 
-# 测试说明
+# 四、安全边界
 
-| 测试模块 | 重点 | 方法 |
-|---------|------|------|
-| gateway_call | 签名正确性 | 用已知 curl 对比签名值 |
-| db_schema | 表结构查询 | 查 plu_info/cnt 表，与已知结构对比 |
-| nacos_config | 配置读取 | 读 NSOS_CNT_PLU_CTRL_QUERY_MODE |
-| 异常处理 | 连接失败/超时 | 关停目标服务后调用 |
+| 边界 | 做法 | 局限 |
+|---|---|---|
+| SQL 注入 / 写操作 | 服务端校验 SQL 必须以 `SELECT` 或 `WITH` 开头，否则直接拒 | 前缀校验挡不住 `SELECT ... INTO OUTFILE`，靠只读账号兜底 |
+| 数据库权限 | 使用只读账号 | 195 上的账号权限较大，**不要外发** |
+| Redis | 只放行读命令 | — |
+| Nacos | 不给写工具 | — |
+| 结果规模 | Oracle 截断 500 行并标 `truncated` | **MySQL 侧没有截断**（`fetchall` 全取），大表查询要注意 |
+| 网络暴露 | 8901 只在内网，防火墙不放公网 | **HTTP 后任何人能连就能用这些工具**，包括查库和打 Oracle |
+
+> 原设计写的"stdio 本地通信，无网络暴露"已不成立。现在 8901 是 HTTP，安全性依赖内网隔离。
+> 若要收紧，最小改动是给每个使用者发一个带 token 的 URL，服务端按 token 反查身份。
 
 ---
 
-# 平滑升级与回滚
+# 五、测试
 
-## 升级
+| 模块 | 重点 | 验证方法 | 实测结果 |
+|---|---|---|---|
+| 传输 | stdio 与 HTTP 都可用 | `server.py --help`；curl `initialize` 返回 200 | 两种都通 |
+| gateway_call | 签名正确 | 与已知 curl 对比签名 | 通 |
+| starbucks_gateway_call | 同上，157:9889 | 同上 | 通 |
+| db_schema | 逻辑名映射 + 只读 | `SELECT COUNT(*)`；`INSERT` 应被拒 | 通；写操作被拒 |
+| oracle_query | thick 模式 | `SELECT table_name FROM all_tables WHERE rownum<=2` | 通（Windows 装 IC 后） |
+| redis_query | 只读命令 | `HLEN aip4:basedata:plu` | 通，返回 139376 |
+| nacos_config | 三种 action | `service` 查 aip-nsos | 通 |
 
-- Python 依赖通过 requirements.txt 管理
-- config.yaml 新增字段向后兼容（新 tool 对应的新配置段）
-- MCP 协议版本稳定，server 升级对 Agent 透明
+六个工具在 Windows 8901 上全部实测通过（2026-11-30）。
 
-## 回滚
+---
 
-- 回滚到上一版本 server.py + 旧 config.yaml 即可
-- 无数据库变更，无持久化状态
+# 六、升级与回滚
 
-## 依赖
+**升级**：`requirements.txt` 管依赖；`config.yaml` 新增字段向后兼容（新工具对应新配置段）；server 升级对客户端透明（客户端不用改配置）。
+
+**回滚**：换回上一版 `server.py` + 旧 `config.yaml` 即可。无库变更、无持久化状态（qa 平台除外，它有自己的 SQL 增量脚本）。
+
+**依赖**：
 
 ```
-mcp>=1.0.0
+mcp>=2.0.0        # 2.x 的 MCPServer API；1.x 没有，不能降
 pymysql>=1.1.0
 pyyaml>=6.0
 requests>=2.31.0
+oracledb>=2.0.0
+fastapi>=0.110.0  # qa 平台
+uvicorn>=0.27.0
 ```
 
 ---
 
-## 前置条件（开发前需用户提供）
+# 七、接入方式
 
-1. Gateway md5Key（从 Redis `aip4:app-access` hash，field `951413-MD5`）
-2. MySQL 只读账号（host, port, user, password）
-3. Nacos 地址和认证信息
+| 使用者 | 怎么接 | 详见 |
+|---|---|---|
+| 本机 Hermes | stdio（`command` + `args`），不用改 | `doc/qa/组员接入.md` 第 4.1 |
+| 本机 Hermes 想用 qa MCP | 加一段 `url: http://192.168.14.7:8900/mcp` | 同上 4.2 |
+| 同事的 Claude Code / Cursor / Hermes | HTTP，`http://192.168.14.7:8901/mcp`（探测工具）与 `:8900/mcp`（登记） | 同上全篇 |
+
+---
+
+# 附录 A：设计稿（2026-06-25）与实现的差异
+
+| 项 | 设计稿 | 实际 | 原因 |
+|---|---|---|---|
+| 工具数 | 3 | 6 | 加了星巴克网关、Oracle、Redis |
+| db_schema 参数 | db + table + action | db + query | 固定 action 查不了数据 |
+| nacos_config 参数 | data_id + group + key | action + dataId + group + keyword + serviceName | 加了搜索与服务实例 |
+| 目录 | tools/ utils/ | handlers/ clients/ | 按协议层/连接层分层 |
+| 传输 | 仅 stdio | stdio + streamable-http | 要给团队用 |
+| 安全表述 | "无网络暴露" | 内网 HTTP 暴露 | 传输变了，风险要重新描述 |
+| 依赖 | mcp>=1.0.0 | mcp>=2.0.0 | 1.x 无 `MCPServer` |
+| 结果截断 | ≤500 行 | 仅 Oracle 500 行 | MySQL 侧未实现，见第四节 |
+| 与 qa 平台 | 无 | 同工程、独立进程 | 2026-11-30 合并 |
+
+# 附录 B：Windows 上的三个坑
+
+1. **`-X utf8`**：`config.yaml` 是 UTF-8，中文系统默认 GBK，不加直接 `UnicodeDecodeError`。
+2. **`.bat` 必须 CRLF**：LF-only 时 cmd 把中文行拆错位当命令执行。
+3. **Instant Client**：thick 模式必需，`ORACLE_CLIENT_LIB_DIR` 指向含 `oci.dll` 的目录。
+
+详见 `doc/qa/部署.md` 第九节。

@@ -1,0 +1,4 @@
+# aip4_odm.main_data_publish_record 中本轮的失败记录（publish_status=2 失败）
+('8311003', '2', 0, "fail-\r\n### Error updating database.  Cause: java.sql.SQLIntegrityConstraintViolationException: Column 'QADAYS' cannot be null\r\n### The error may exist in com/hi")
+('8311004', '2', 0, "fail-\r\n### Error updating database.  Cause: java.sql.SQLIntegrityConstraintViolationException: Column 'QADAYS' cannot be null\r\n### The error may exist in com/hi")
+('8311008', '2', 0, "fail-\r\n### Error updating database.  Cause: com.mysql.cj.jdbc.exceptions.MysqlDataTruncation: Data truncation: Data too long for column 'WeightCode' at row 1\r\n#")

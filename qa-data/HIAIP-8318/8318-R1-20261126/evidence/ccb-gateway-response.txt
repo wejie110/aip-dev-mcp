@@ -1,0 +1,27 @@
+建行互联网银企被扫网关（https://ibsbjstar.ccb.com.cn/CCBIS/B2CMainPlat_00_BEPAY）真实响应记录
+采集时间：2026-11-26 16:10 (CST)
+请求参数：MERCHANTID=105000154118026 POSID=037639969 BRANCHID=340000000（取自 pos_pay_msg 109901/款机10 + hicloudshare 模板）
+
+--- (a) POST，ccbParam 放在 query string（与一期 JsBankService.httpPost 一致）---
+HTTP 200
+<html>...<body>
+	ccbParam deciphering fail. is null
+</body></html>
+
+--- (b) POST，Content-Type: application/x-www-form-urlencoded，ccbParam 放在 body ---
+HTTP 200
+<html>...<body>
+	ccbParam deciphering fail. is null
+</body></html>
+
+--- (c) POST，ccbParam=abc（乱码）---
+HTTP 200
+	ccbParam deciphering fail. is null
+
+--- (d) POST，完全不带 ccbParam ---
+HTTP 200
+	ccbParam deciphering fail. is null
+
+结论（实测）：网络可达、网关有响应；但该 URL 对「密文正确 / 密文乱码 / 完全不带密文」三种情况返回同一条通用拒绝文案，
+所以这条返回**不能**用来判断我方 ccbParam 算法是否正确，也无法据此判定商户/分行号是否开通。
+真实联调需在现场（外联平台/白名单）由建行侧确认报文是否被受理。

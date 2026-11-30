@@ -1,0 +1,6 @@
+# HIAIP-8311 第4轮：口径修正后复核 C03（2026-11-30 13:30 现查库）
+# 口径：接口表 WeightCode = VALUES(WeightCode) 覆盖（与其它字段一致），报文不带称重码即写空，不回查库内。
+sale.plu_info  | (('TEST8312', '2', 'C2-CODE', ''),)
+vctl_posplu    | (('TEST8312', '2', None),)
+
+# 结论：库内 weigh_code 保留 C2-CODE（MP 非空策略），vctl.WeightCode 为空（按报文覆盖）—— 符合最终口径。

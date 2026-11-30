@@ -1,0 +1,29 @@
+# systemd 常驻单元：aip-dev MCP（8901，6 个探测工具）
+#
+#   sudo cp deploy/aipdev-mcp.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now aipdev-mcp
+#   journalctl -u aipdev-mcp -f
+#
+# 前提：工程放在 /opt/aip-dev-mcp，已执行 deploy/setup.sh，
+#       且 Oracle Instant Client 的目录在 ORACLE_CLIENT_LIB_DIR 指定的位置。
+[Unit]
+Description=AIP dev MCP (8901)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aip
+WorkingDirectory=/opt/aip-dev-mcp
+# config.yaml 是 UTF-8，务必带 -X utf8（中文环境默认 GBK 会 UnicodeDecodeError）
+Environment=PYTHONUTF8=1
+Environment=ORACLE_CLIENT_LIB_DIR=/opt/oracle-instantclient
+ExecStart=/opt/aip-dev-mcp/.venv/bin/python3 -X utf8 server.py --transport streamable-http --host 0.0.0.0 --port 8901
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

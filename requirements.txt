@@ -4,3 +4,7 @@ pymysql>=1.1.0
 pyyaml>=6.0
 requests>=2.31.0
 oracledb>=2.0.0
+
+# ── qa 平台（qa/ 包：走查与测试登记，含看板）──
+fastapi>=0.110.0
+uvicorn>=0.27.0

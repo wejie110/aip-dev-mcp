@@ -1,0 +1,175 @@
+{
+  "requirement": {
+    "jira_no": "HIAIP-8311",
+    "related_jira": [],
+    "title": "味德丰-移动POS增加称重码",
+    "customer": "味德丰",
+    "category": "商品主数据",
+    "version": "4.3.1",
+    "requester": "程庆辉",
+    "owner": "刘伟杰",
+    "team": [],
+    "services": [
+      "aip-data-trans",
+      "aip-sale"
+    ],
+    "sd_doc_path": "D:\\histoneGitFiles\\aip-doc\\sd\\4.3.1\\SD20261127_HIAIP-8311_移动POS增加称重码.md",
+    "accept_basis": "gateway sale.retrievePluInfo 触发旧模式拉取 + 错值注入验证 + 测试库 10.18.8.195",
+    "desc_src": "SD §需求描述",
+    "desc_md": "移动 POS 按称重码识别称重商品，称重码在 cmp 商品主数据维护，中台取回后同步到 vctl_posplu.WeightCode（优先 weigh_code，为空回落 udp8）。覆盖 datatrans 拉取、对接方主动推送、aip-sale 直接拉取三条入口。",
+    "design_md": "两库 plu_info 各加 weigh_code；datatrans 侧 DTO/实体加 weighCode；sale 侧实体加 weighCode，upsertPluCom/updatePlu 各加 weightCode 入参，insertList 补 weigh_code 列。",
+    "status": "fixing",
+    "final_verdict": "pass_with_risk",
+    "verdict_note": "三条入口（datatrans 拉取、对接方推送、sale 旧模式直接拉取）均已实测通过，存量无回归；剩 POS 端实际显示未覆盖。"
+  },
+  "scope_items": [
+    {
+      "item_type": "api",
+      "item_code": "sale.direct.plu",
+      "item_name": "aip-sale 直接拉取（旧模式）",
+      "service": "aip-sale",
+      "entry": "gateway sale.retrievePluInfo → PluServiceImpl#retrievePluInfo → AsyncMethods#retrievePluInfoAsync → PluInfo#buildFromCmp7 → IPluInfoDao#insertList → TransactionMethods#genPlu → IComMapper#updatePlu",
+      "impl_class": "com.histone.cloud.sale.service.AsyncMethods",
+      "db_tables": "aip4_sale.plu_info / aip4_sale.vctl_posplu",
+      "doc_section": "SD §模块设计 环节四",
+      "in_scope": 1,
+      "skip_reason": null
+    }
+  ],
+  "run": {
+    "run_no": "8311-R3-20261130",
+    "run_type": "apitest",
+    "round_no": 3,
+    "title": "第3轮·旧模式（sale 直接拉取）实测",
+    "env": "本地 aip-sale 192.168.14.7:9003（IDEA 运行）；gateway sale.retrievePluInfo；cmp 192.168.14.115:9089；MySQL 10.18.8.195",
+    "code_version": "工作区未提交（HIAIP-8311 本次改动 11 个文件，两服务已重启加载）",
+    "operator": "Hermes",
+    "reviewer": "刘伟杰",
+    "started_at": "2026-11-30 10:59:00",
+    "finished_at": "2026-11-30 13:12:00",
+    "verdict": null,
+    "summary_md": "旧模式经 gateway sale.retrievePluInfo 触发：首轮从 2024-12-26 位点全量拉取（117,915 条）在第 137 页因环境数据 mng_qa_days_type 为 null 中止（既有代码对 null 无兜底，与本次改动无关）；把位点拨到 2026-11-27 后重跑成功（3 条变更）。用错值注入验证：plu_info.weigh_code 由 OLD-WRONG 纠正为 test1127004（insertList 写列生效），vctl_posplu.WeightCode 由 WRONG-POS 纠正为 test1127004（updatePlu 取值生效）；3 条商品两处取值与 cmp 一致，存量 udp8 等价性不一致 0 条。"
+  },
+  "findings": [],
+  "cases": [
+    {
+      "case_key": "C14",
+      "scope_code": "sale.direct.plu",
+      "title": "旧模式 insertList 写入 weigh_code",
+      "category": "normal",
+      "priority": "P0",
+      "precondition": "aip4_sale.plu_info 中 240738 的 weigh_code 预先置为 OLD-WRONG；SALE_PUSH_MODE=1",
+      "input_template": "gateway sale.retrievePluInfo（无参数，异步）",
+      "expected": "拉取后 240738.weigh_code 被 cmp 值覆盖为 test1127004",
+      "source": "defect_regression",
+      "sd_ref": "SD §模块设计 环节四 内部逻辑变化2",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 61000,
+          "input_json": "{}",
+          "expected_snapshot": "weigh_code=test1127004",
+          "actual_json": "240738.weigh_code=test1127004，rec_time=2026-11-30 13:09:58",
+          "assertion": "显式列 SQL 已补 weigh_code，注入的错值被覆盖",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "旧模式拉取结果",
+              "file": "evidence/old-mode-pull.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C15",
+      "scope_code": "sale.direct.plu",
+      "title": "旧模式 updatePlu 按 weightCode 写接口表",
+      "category": "normal",
+      "priority": "P0",
+      "precondition": "aip4_sale.vctl_posplu 中 240738 的 WeightCode 预先置为 WRONG-POS",
+      "input_template": "同 C14",
+      "expected": "拉取后 WeightCode = weigh_code = test1127004",
+      "source": "defect_regression",
+      "sd_ref": "SD §模块设计 环节四 内部逻辑变化3",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 61000,
+          "input_json": "{}",
+          "expected_snapshot": "WeightCode=test1127004",
+          "actual_json": "240738.WeightCode=test1127004，UPTDATE=2026-11-30 13:09:58",
+          "assertion": "updatePlu 的 WeightCode 取 weightCode 入参（非 udp8）",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "旧模式拉取结果",
+              "file": "evidence/old-mode-pull.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C16",
+      "scope_code": "sale.direct.plu",
+      "title": "旧模式重刷后存量 udp8 商品接口表不变",
+      "category": "regression",
+      "priority": "P0",
+      "precondition": "SALE_PUSH_MODE=1",
+      "input_template": "全量比对 plu_info.udp8 与 vctl_posplu.WeightCode",
+      "expected": "不一致条数 = 0",
+      "source": "sd_test_item",
+      "sd_ref": "SD §平滑升级 兼容性说明",
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 300,
+          "input_json": "SQL 比对",
+          "expected_snapshot": "0 条不一致",
+          "actual_json": "不一致 0 条",
+          "assertion": "旧模式对存量取值无影响",
+          "evidence": [
+            {
+              "kind": "sql",
+              "title": "等价性",
+              "file": "evidence/old-mode-pull.txt"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "env_db": "aip4_sale",
+      "table_name": "plu_info / vctl_posplu",
+      "data_key": "240738",
+      "prefix": null,
+      "row_count": 2,
+      "keyword": "错值注入（OLD-WRONG / WRONG-POS）验证覆盖，已被拉取纠正",
+      "cleaned": true
+    }
+  ],
+  "notes": [
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "risk",
+      "content": "首轮旧模式全量拉取（位点 2024-12-26，cmp 共 117,915 条）在第 137 页中止：某条 cmp 数据 mngQaDaysType 为 null，insertList 报 Column 'mng_qa_days_type' cannot be null。既有代码对 null 无兜底、列 NOT NULL 无默认值，与本次改动无关；本轮通过把位点拨到 2026-11-27 完成验证，该隐患建议另行跟进。",
+      "created_at": "2026-11-30 13:12:00"
+    },
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "risk",
+      "content": "POS 端实际称重显示、cmp 侧称重码长度 >50 位（F02）仍未覆盖/未决。",
+      "created_at": "2026-11-30 13:12:00"
+    }
+  ]
+}

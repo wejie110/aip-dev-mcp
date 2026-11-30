@@ -1,0 +1,13 @@
+# 采集时间 2026-11-30 10:15:44
+# 测试商品（MQ 直发只到 sale，odm 无记录；TEST8311/8312 走删除分支已从 odm 删除）
+sale.plu_info | ('8311001', 'TEST8311', '称重码测试商品', '2', '', 'W8311TEST')
+sale.plu_info | ('8311002', 'TEST8312', '称重码顺序测试', '2', '', 'C2-CODE')
+sale.plu_info | ('8311005', 'TEST8315', '回落测试商品', '1', '77777777', None)
+sale.plu_info | ('8311006', 'TEST8316', '回落测试商品', '1', '88888888', 'W-PRIORITY')
+sale.plu_info | ('8311007', 'TEST8317', '长度边界测试', '1', '55555555', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+vctl_posplu  | (8311001, 'TEST8311', '2', 'W8311TEST')
+vctl_posplu  | (8311002, 'TEST8312', '2', None)
+vctl_posplu  | (8311005, 'TEST8315', '1', '77777777')
+vctl_posplu  | (8311006, 'TEST8316', '1', 'W-PRIORITY')
+vctl_posplu  | (8311007, 'TEST8317', '1', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')
+aip4_odm.plu_info TEST83% 记录数 = 0

@@ -1,0 +1,27 @@
+# systemd 常驻单元：qa MCP（8900，给组员的 agent 用）
+#
+#   sudo cp deploy/qa-mcp.service /etc/systemd/system/
+#   sudo vi /etc/aip-dev-mcp.env      # 写数据库连接（chmod 600）
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now qa-mcp
+#   journalctl -u qa-mcp -f
+#
+# 前提：工程放在 /opt/aip-dev-mcp，且已执行过 deploy/setup.sh
+[Unit]
+Description=HIAIP qa platform MCP (8900)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aip
+WorkingDirectory=/opt/aip-dev-mcp
+EnvironmentFile=/etc/aip-dev-mcp.env
+ExecStart=/opt/aip-dev-mcp/.venv/bin/python3 -m qa mcp --host 0.0.0.0 --port 8900
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

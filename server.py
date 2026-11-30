@@ -57,7 +57,8 @@ import sys
 # 因此这里做一次 re-exec，让 MCP 进程从启动起就带上 Instant Client 目录。
 _ORACLE_IC_DIR = os.environ.get(
     "ORACLE_CLIENT_LIB_DIR", "/home/wejie/.hermes-tools-store/instantclient_19_28")
-if (os.path.isdir(_ORACLE_IC_DIR)
+if (sys.platform.startswith("linux")          # Windows 不需要（走 PATH），且 Windows 没有 LD_LIBRARY_PATH
+        and os.path.isdir(_ORACLE_IC_DIR)
         and _ORACLE_IC_DIR not in os.environ.get("LD_LIBRARY_PATH", "").split(":")
         and not os.environ.get("_AIP_MCP_IC_REEXEC")):
     _env = dict(os.environ)
@@ -189,5 +190,18 @@ if __name__ == "__main__":
     ) -> CallToolResult:
         return _wrap_text(handle_redis_query({"command": command}, REDIS))
 
-    # 同步阻塞运行：stdio 传输（默认 transport="stdio"）
-    server.run()
+    # 传输方式：
+    #   默认 stdio —— Hermes 当子进程拉起，只服务本机（原行为，不变）
+    #   --transport streamable-http --port 8901 —— 对外提供 HTTP，其他机器上的客户端也能连
+    import argparse
+    _ap = argparse.ArgumentParser(description="aip-dev-mcp")
+    _ap.add_argument("--transport", default="stdio",
+                     choices=["stdio", "sse", "streamable-http"])
+    _ap.add_argument("--host", default="0.0.0.0")
+    _ap.add_argument("--port", type=int, default=8901)
+    _args = _ap.parse_args()
+    if _args.transport == "stdio":
+        server.run()
+    else:
+        print(f"MCP 已启动： http://{_args.host}:{_args.port}/mcp")
+        server.run(transport=_args.transport, host=_args.host, port=_args.port)

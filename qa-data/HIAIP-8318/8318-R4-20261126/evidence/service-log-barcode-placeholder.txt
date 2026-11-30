@@ -1,0 +1,12 @@
+aip-sale 服务日志（192.168.14.7:9003，2026-11-26 17:4x 重新部署后）
+日志：D:\histoneGitFiles\logs\aip-sale\aip-sale.log
+
+=== 用例31 微信（JSB20261126174501）===
+1155:2026-11-26 17:09:34.017 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-3] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付 ccbParam 加密前参数：{"AMOUNT":"21.38","BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126174501","POSID":"037639969","QRCODE":"134737690209713402","REMARK1":"-109901","RETURN_FIELD":"11000000000000000000","TXCODE":"PAY100","detail":"{\"goods_detail\":[{\"goods_id\":\"6922848668409\",\"goods_name\":\"·\",\"quantity\":2,\"price\":888},{\"goods_id\":\"6922848668423\",\"goods_name\":\"·\",\"quantity\":1,\"price\":362}]}"} 
+
+=== 用例32 支付宝（JSB20261126174502）===
+1205:2026-11-26 17:09:34.775 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-2] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付 ccbParam 加密前参数：{"AMOUNT":"27.66","BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126174502","POSID":"037639969","QRCODE":"285634829927012345","REMARK1":"-109901","RETURN_FIELD":"11000000000000000000","TXCODE":"PAY100","goods_detail_ali":"[{\"goods_id\":\"6922848668409\",\"alipay_goods_id\":\"6922848668409\",\"goods_name\":\"·\",\"quantity\":2,\"price\":8.88},{\"goods_id\":\"6922848668379\",\"alipay_goods_id\":\"6922848668379\",\"goods_name\":\"·\",\"quantity\":1,\"price\":9.90}]"} 
+
+=== 活动范围查询 ===
+1154:2026-11-26 17:09:33.993 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-3] | INFO  | com.histone.cloud.sale.repositories.PromotionRepository   | [,,] | 单品营销活动商品范围查询，date=
+1204:2026-11-26 17:09:34.771 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-2] | INFO  | com.histone.cloud.sale.repositories.PromotionRepository   | [,,] | 单品营销活动商品范围查询，date=

@@ -1,0 +1,19 @@
+aip-sale 服务日志（192.168.14.7:9003，2026-11-26 17:0x 重启后）
+日志：D:\histoneGitFiles\logs\aip-sale\aip-sale.log
+
+=== 用例1 不传 payMethod + 微信付款码（JSB20261126170201）===
+741:2026-11-26 16:36:30.016 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-1] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付 ccbParam 加密前参数：{"AMOUNT":"21.38","BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126170201","POSID":"037639969","QRCODE":"134737690209713402","REMARK1":"-109901","RETURN_FIELD":"11000000000000000000","TXCODE":"PAY100","detail":"{\"goods_detail\":[{\"goods_id\":\"2024815\",\"goods_name\":\"家乐减油凉拌汁调味料（椒麻）\",\"quantity\":2,\"price\":888},{\"goods_id\":\"2024816\",\"goods_name\":\"家乐0脂凉拌汁调味料（鲜爽）\",\"quantity\":1,\"price\":362}]}"} 
+900:2026-11-26 16:37:01.530 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-3] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付查询 ccbParam 加密前参数：{"BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126170201","POSID":"037639969","QRCODETYPE":"2","QRYTIME":"1","RETURN_FIELD":"11000000000000000000","TXCODE":"PAY101"} 
+
+=== 用例2 不传 payMethod + 支付宝付款码（JSB20261126170202）===
+791:2026-11-26 16:36:30.756 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-2] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付 ccbParam 加密前参数：{"AMOUNT":"27.66","BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126170202","POSID":"037639969","QRCODE":"285634829927012345","REMARK1":"-109901","RETURN_FIELD":"11000000000000000000","TXCODE":"PAY100","goods_detail_ali":"[{\"goods_id\":\"2024815\",\"alipay_goods_id\":\"2024815\",\"goods_name\":\"家乐减油凉拌汁调味料（椒麻）\",\"quantity\":2,\"price\":8.88},{\"goods_id\":\"2024817\",\"alipay_goods_id\":\"2024817\",\"goods_name\":\"家乐减油凉拌汁调味料（川香鲜辣）\",\"quantity\":1,\"price\":9.90}]"} 
+
+=== 用例3 不传 payMethod + 无法识别的付款码（JSB20261126170501）===
+    "total": "17.76"
+}}} 
+2026-11-26 16:36:38.496 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-4] | WARN  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行支付-付款码(9999999999999999)无法解析支付渠道，沿用入参支付方式：null 
+2026-11-26 16:36:38.496 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-4] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankGoodsBuilder   | [,,] | 建行支付-支付方式(null)不支持单品券商品明细，不传商品信息 
+2026-11-26 16:36:38.498 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-4] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付 ccbParam 加密前参数：{"AMOUNT":"17.76","BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB2
+
+=== 用例4 PAY101 不传 payMethod（JSB20261126170201）===
+2026-11-26 16:37:01.530 [aip-sale,192.168.14.7:9003,http-nio-9003-exec-3] | INFO  | com.histone.cloud.sale.common.model.jsbank.JsBankParamsBuilder   | [,,] | 建行 支付查询 ccbParam 加密前参数：{"BRANCHID":"320000000","MERCHANTID":"105000154118026","MERFLAG":"1","ORDERID":"JSB20261126170201","POSID":"037639969","QRCODETYPE":"2","QRYTIME":"1","RETURN_FIELD":"11000000000000000000","TXCODE

@@ -1,0 +1,19 @@
+存量 udp8 有值商品共 17 条，WeightCode == udp8 的 17 条
+
+plu_code=000000000080000017   udp8=8                WeightCode=8
+plu_code=000000040            udp8=81               WeightCode=81
+plu_code=000000043            udp8=8                WeightCode=8
+plu_code=00000518             udp8=6                WeightCode=6
+plu_code=00025                udp8=12               WeightCode=12
+plu_code=00064                udp8=aa               WeightCode=aa
+plu_code=050300008            udp8=126894567891     WeightCode=126894567891
+plu_code=050300009            udp8=126894567891     WeightCode=126894567891
+plu_code=050300010            udp8=126894567891     WeightCode=126894567891
+plu_code=050300011            udp8=126894567890     WeightCode=126894567890
+plu_code=050300012            udp8=1234567890987    WeightCode=1234567890987
+plu_code=050300013            udp8=1234567890987    WeightCode=1234567890987
+plu_code=10062                udp8=2                WeightCode=2
+plu_code=50128                udp8=95270005         WeightCode=95270005
+plu_code=60010025             udp8=5                WeightCode=5
+plu_code=830148               udp8=pluUdp8          WeightCode=pluUdp8
+plu_code=830149               udp8=pluUdp8          WeightCode=pluUdp8
