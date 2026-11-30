@@ -1,7 +1,8 @@
-# 【模板】由 mq_8311_len.py 脱敏生成：连接密码已替换为 ****，实际运行前改成本地真实值。
+# 【模板】由 mq_8311_len.py 脱敏生成：
+# 连接地址 / 账号 / 密码均为占位符（<MQ_HOST> 等），实际运行前改成本地真实值。
 import json, time, pika, pymysql
 
-HOST, PORT, USER, PWD, VH = "10.18.8.195", 5672, "admin", "****", "/"
+HOST, PORT, USER, PWD, VH = "<MQ_HOST>", 5672, "<MQ_USER>", "****", "/"
 QUEUE = "sale-initial-main-data-collect-queue"
 
 def send(tag, plu_id, plu_code, weigh_code, serial):
@@ -25,7 +26,7 @@ def send(tag, plu_id, plu_code, weigh_code, serial):
         properties=pika.BasicProperties(content_type="application/json", delivery_mode=2))
     conn.close()
     time.sleep(6)
-    c = pymysql.connect(host="10.18.8.195", port=3306, user="root",
+    c = pymysql.connect(host="<DB_HOST>", port=3306, user="<DB_USER>",
                         password="****", charset="utf8mb4")
     cur = c.cursor()
     cur.execute("select plu_code, char_length(weigh_code), weigh_code from aip4_sale.plu_info where plu_code=%s", (plu_code,))

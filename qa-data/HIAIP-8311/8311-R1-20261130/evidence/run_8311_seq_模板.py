@@ -1,4 +1,5 @@
-# 【模板】由 run_8311_seq.py 脱敏生成：连接密码已替换为 ****，实际运行前改成本地真实值。
+# 【模板】由 run_8311_seq.py 脱敏生成：
+# 连接地址 / 账号 / 密码均为占位符（<MQ_HOST> 等），实际运行前改成本地真实值。
 import json, subprocess, time, pymysql
 
 URL = "http://192.168.14.7:9706/inner/data/receive/retail/plu"
@@ -29,7 +30,7 @@ def push(tag, serial, **override):
     show(tag)
 
 def conn():
-    return pymysql.connect(host="10.18.8.195", port=3306, user="root",
+    return pymysql.connect(host="<DB_HOST>", port=3306, user="<DB_USER>",
                            password="****", charset="utf8mb4")
 
 def show(tag):
