@@ -258,7 +258,23 @@ qa MCP 的设计是 `qa_start` → `qa_case × N` → `qa_finish`，而不是一
 
 ## 十、怎么自己验一个 MCP 服务端
 
-### 最快：curl 三连
+### 先记住：session id 在**响应头**，不在 JSON 体里
+
+initialize 的原始返回（实测）长这样：
+
+```
+HTTP/1.1 200 OK                              ← 状态行
+content-type: text/event-stream
+mcp-session-id: 510ab95327f449ab9662427340f8d7c3     ← 就是它，在头里
+cache-control: no-cache, no-transform
+
+event: message                               ← 下面是 body
+data: {"jsonrpc":"2.0","id":1,"result":{"capabilities":{...},"instructions":"...","serverInfo":{"name":"hiaip-qa"}}}
+```
+
+**`data:` 里只有 JSON-RPC 结果，没有 session。** 很多人在 body 里翻，然后说"没返回 session id"——它一直在响应头。
+
+### Linux / WSL / macOS：curl 三连
 
 ```bash
 IP=192.168.14.7
@@ -270,11 +286,11 @@ SID=$(curl -s -D - -o /dev/null -X POST http://$IP:8900/mcp \
   | grep -i mcp-session-id | tr -d '\r' | cut -d' ' -f2)
 echo "session: $SID"
 
-# 2. 通知就绪
-curl -s -X POST http://$IP:8900/mcp \
+# 2. 通知就绪（通知类请求，返回 202 + 空 body）
+curl -s -o /dev/null -w "step2: %{http_code}\n" -X POST http://$IP:8900/mcp \
   -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
   -H "mcp-session-id: $SID" \
-  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}' -o /dev/null
+  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
 # 3. 列工具
 curl -s -X POST http://$IP:8900/mcp \
@@ -283,7 +299,63 @@ curl -s -X POST http://$IP:8900/mcp \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```
 
-返回 200 且 `tools` 里有 6 个条目，服务端就是正常的。
+每步应该看到什么：
+
+| 步骤 | 关键点 | 期望输出 |
+|---|---|---|
+| 1 initialize | `-D -` 把响应头打到 stdout | `HTTP/1.1 200`，头里有 `mcp-session-id: xxx` |
+| 2 notifications | 必须带 session 头 | `step2: 202`，body 为空（通知不需要回复） |
+| 3 tools/list | 必须带 session 头 | `event: message` + `data: {"result":{"tools":[6 个]}}` |
+
+少了第 2 步也能列工具（有些客户端直接跳到 3），但规范流程是先告知就绪。
+
+### Windows：JSON 要放文件，用 `--data-binary`
+
+**Windows 的 cmd / PowerShell 会把 JSON 里的双引号吃掉**，直接 `-d '{"jsonrpc":...}'` 的结果是：
+
+```
+curl: option -d: requires parameter          ← 或者
+HTTP/1.1 400 Bad Request                      ← 或者给了 session 但 body 不是合法 JSON
+```
+
+正确写法（PowerShell，实测通过）：
+
+```powershell
+$IP = "192.168.14.7"
+$D    = "$env:TEMP"
+$BASE = "http://${IP}:8900/mcp"
+$JSON = "Content-Type: application/json"
+$ACC  = "Accept: application/json, text/event-stream"
+
+# 1. 握手：JSON 写文件，用 --data-binary @文件
+Set-Content "$D\m1.json" -Value '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' -Encoding ascii -NoNewline
+curl.exe -s -D - -o NUL -X POST $BASE -H $JSON -H $ACC --data-binary "@$D\m1.json"
+# 从输出的响应头里抄下 mcp-session-id
+
+# 2. 就绪
+$SID = "把上一步的 session 抄这里"
+Set-Content "$D\m2.json" -Value '{"jsonrpc":"2.0","method":"notifications/initialized"}' -Encoding ascii -NoNewline
+curl.exe -s -o NUL -w "step2: %{http_code}`n" -X POST $BASE -H $JSON -H $ACC -H "mcp-session-id: $SID" --data-binary "@$D\m2.json"
+
+# 3. 列工具
+Set-Content "$D\m3.json" -Value '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' -Encoding ascii -NoNewline
+curl.exe -s -X POST $BASE -H $JSON -H $ACC -H "mcp-session-id: $SID" --data-binary "@$D\m3.json"
+```
+
+三个细节别错：`--data-binary`（不是 `-d`，`-d` 会处理换行）、`-Encoding ascii -NoNewline`（不加 BOM、不加空行）、路径用 Windows 形式（`C:\...`，不是 `/mnt/c/...`）。
+
+PowerShell 自带的 `Invoke-WebRequest` 对 SSE 响应会报 `NullReferenceException`，别用它，用 `curl.exe`。
+
+### 失败对照表
+
+| 现象 | 原因 |
+|---|---|
+| `curl: option -d: requires parameter` | 命令行把 JSON 吃掉了 → 改用 `--data-binary @文件` |
+| `HTTP 400` 但响应头里给了 session | body 不是合法 JSON（引号丢了 / 编码不对） |
+| `HTTP 404 Not Found` | 没带 `mcp-session-id`，或 session 已失效（重新 initialize） |
+| 响应头里没有 `mcp-session-id` | URL 少了 `/mcp`，或 `Accept` 头没写 `text/event-stream` |
+| `jq: parse error` | 返回是 SSE，`data: {...}` 要先剥前缀：`sed 's/^data: //'` |
+| 服务连不上 | 先 `curl http://192.168.14.7:8899/` 看网页通不通，再查端口 |
 
 ### 更省事：用 SDK 当客户端
 
@@ -304,7 +376,7 @@ async def main():
 asyncio.run(main())
 ```
 
-SDK 自动处理 session、SSE 解析、`data:` 前缀这些细节。
+SDK 自动处理 session、SSE 解析、`data:` 前缀这些细节——**手搓 curl 只是为了排查，日常用 SDK**。
 
 ---
 
