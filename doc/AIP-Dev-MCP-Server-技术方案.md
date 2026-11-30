@@ -193,6 +193,17 @@ aip-dev-mcp/
 
 > **与设计稿不同**：设计稿是 `data_id + group + key`（只有查单个），实现加了 `search` 和 `service` 两种 action——排查"这个配置项在哪个 dataId"和"服务有哪几个实例"时用得上。
 
+## agent 可读性（instructions 与 schema）
+
+对方 agent 看不到代码和 `config.yaml`，它对"怎么用"的理解只来自两处：
+
+1. **`initialize` 返回的 `instructions`**（约 900 字）——写清 6 个工具各自的用途、`db` 的 16 个可选逻辑名、只读红线、结果集上限、以及"猜错库名会被返回候选列表"这条自愈提示。客户端会自动把它放进模型上下文，组员不需要读文档。
+2. **每个工具的 `inputSchema`**——`db` 的可选值从 config **动态生成**（`config.yaml` 加库，schema 自动跟着变），不是写死在代码里。
+
+这套是 2026-11-30 补的。此前只有工具描述，且 `db` 参数写的是"对应 config.yaml 中 databases 的 key"——对方根本看不见那个文件，只能猜 `aip-nsos` 还是 `aip4_nsos`，第一次调用必然失败。改动后实测：传错库名 → 返回 `未知数据库 + 已配置列表` → 按列表重试成功。
+
+设计要点：**schema 里的每一个"隐含知识"都要显式化**。凡是 agent 需要知道、但从工具名推不出来的信息（枚举值、命名约定、单位、上限），都必须写进 description 或 instructions，否则它会用试错的方式撞。
+
 ## 配置文件结构
 
 三层：`connections`（物理连接）→ `databases` / `oracle_databases`（逻辑名映射）→ 工具只认逻辑名。

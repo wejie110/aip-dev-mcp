@@ -51,7 +51,8 @@
   .conn{font:400 11px/1.4 var(--mono);color:#a8a7a0;white-space:nowrap}
   .conn b{color:#d9d7cf;font-weight:500}
   .live{display:inline-flex;align-items:center;gap:5px;font:600 10px/1 var(--mono);
-    padding:4px 7px;border-radius:4px;background:#24402f;color:#93d3ac}
+    padding:4px 7px;border-radius:4px;background:#24402f;color:#93d3ac;
+    flex:0 0 auto;white-space:nowrap}
   .live i{width:5px;height:5px;border-radius:50%;background:#93d3ac}
   .layout{display:flex;height:calc(100vh - 52px)}
   .sidebar{width:308px;flex:0 0 308px;border-right:1px solid var(--line);background:var(--panel);
@@ -220,8 +221,12 @@
   /* 顶栏身份 */
   .who-chip{display:flex;align-items:center;gap:7px;background:#232320;border:1px solid #3a3934;
     border-radius:16px;padding:4px 10px 4px 5px;cursor:pointer;color:#e8e6df;
-    font:500 11.5px/1 inherit}
+    font:500 11.5px/1 inherit;flex:0 0 auto;white-space:nowrap}
   .who-chip:hover{border-color:#615f56;background:#282824}
+  .top-help{display:flex;align-items:center;gap:5px;background:transparent;border:1px solid #3a3934;
+    color:#c9c7c0;border-radius:6px;padding:6px 10px;cursor:pointer;font:500 11.5px/1 inherit;white-space:nowrap}
+  .top-help:hover{border-color:#615f56;background:#282824;color:#e8e6df}
+  .top-help.on{background:#3a2a27;border-color:#6b3f37;color:#e6b5aa}
   .who-chip .av{width:18px;height:18px;font-size:9.5px;background:#3a3934;color:#e8e6df}
   .who-chip .role{font:400 9.5px/1 var(--mono);color:#8b8a83}
   .who-chip.none{color:#a8a7a0}
@@ -321,6 +326,8 @@
     color:var(--ink);font:500 11.5px/1 inherit;padding:0 6px;outline:none;cursor:pointer}
   .status-edit select:hover{border-color:#cfccc4}
   .status-edit .src{font:400 9.5px/1 var(--mono);color:var(--ink3)}
+  @media (max-width:1080px){.brand small{display:none}}
+  @media (max-width:900px){.brand{display:none} .search{flex:1 1 auto}}
   @media (max-width:900px){.sidebar{display:none} main{padding:16px}}
 </style>
 </head>
@@ -336,6 +343,7 @@
     <div class="sres" id="sres"></div>
   </div>
   <div class="spacer"></div>
+  <button class="top-help" id="btn-guide">接入说明</button>
   <div class="who-chip none" id="who-chip" title="点击切换身份">
     <i class="av" id="who-av">?</i><span id="who-name">未登录</span>
   </div>
@@ -346,7 +354,7 @@
   <aside class="sidebar">
     <div class="kpis" id="kpis"></div>
     <div class="side-head"><span>需求登记</span>
-      <span class="sh-btns"><button id="btn-guide">接入说明</button><button id="btn-lib">用例库</button></span></div>
+      <span class="sh-btns"><button id="btn-lib">用例库</button></span></div>
     <div class="nav-tools">
       <div class="mode" id="nav-mode">
         <button data-mode="none">平铺</button>
@@ -598,7 +606,10 @@ function renderNav() {
   // 视图按钮的文字跟着当前视图走（需求 / 用例库 / 接入说明），所有切换路径都经过这里
   const libBtn = $("#btn-lib"), guideBtn = $("#btn-guide");
   if (libBtn) libBtn.textContent = state.view === "library" ? "返回需求" : "用例库";
-  if (guideBtn) guideBtn.textContent = state.view === "guide" ? "返回需求" : "接入说明";
+  if (guideBtn) {
+    guideBtn.textContent = state.view === "guide" ? "返回需求" : "接入说明";
+    guideBtn.classList.toggle("on", state.view === "guide");
+  }
   $("#nav-mode").querySelectorAll("button").forEach(b => {
     b.classList.toggle("on", b.dataset.mode === state.groupMode);
   });
