@@ -108,7 +108,32 @@ if __name__ == "__main__":
         return CallToolResult(content=[TextContent(type="text", text=json.dumps(
             result, indent=2, ensure_ascii=False, default=str))])
 
-    server = MCPServer("aip-dev-mcp", version="2.0.0")
+    # 可选逻辑库名，从 config 动态取 —— 对方 agent 看不到 config.yaml，
+    # 不把这些值写进 schema 它只能瞎猜，第一次调用必然失败。
+    _db_names  = "、".join(DBS.keys())
+    _ora_names = "、".join(ORACLE_DBS.keys())
+
+    server = MCPServer(
+        "aip-dev-mcp",
+        version="2.0.0",
+        instructions=(
+            "AIP 开发环境只读探测服务，6 个工具：\n"
+            f"· db_schema(db, query) —— MySQL 只读 SELECT。db 只能取：{_db_names}\n"
+            f"· oracle_query(db, query) —— Oracle 只读 SELECT/WITH。db 只能取：{_ora_names}（schema HICMPYZNEW）\n"
+            "· redis_query(command) —— 只读命令 GET/HGET/HGETALL/HLEN/KEYS/SCAN；"
+            "先用 HLEN 或 KEYS 看规模，再取具体值\n"
+            "· nacos_config(action, ...) —— action=config 查单个配置(需 dataId)；"
+            "search 搜配置(需 keyword)；service 查服务实例(需 serviceName)\n"
+            "· gateway_call(method, biz_content) —— AIP Gateway，自动签名\n"
+            "· starbucks_gateway_call(method, biz_content) —— 星巴克 NGBE Gateway，签名算法同 AIP\n"
+            "规则：\n"
+            "1. 除两个 gateway_call 外全部只读；SQL 必须以 SELECT 或 WITH 开头，写操作会被服务端拒绝。\n"
+            "2. db 写错会返回「未知数据库 + 已配置列表」，照返回的列表改即可。\n"
+            "3. 查表结构用 SHOW COLUMNS FROM 表名，或查 information_schema；不要猜列名。\n"
+            "4. gateway_call 会真实调用业务链路、可能落数据；方法名不确定时先问人，不要试错。\n"
+            "5. 结果集：Oracle 超 500 行会截断并标 truncated；MySQL 不截断，大表查询自己加 LIMIT。"
+        ),
+    )
 
     @server.tool(
         name="gateway_call",
@@ -142,7 +167,7 @@ if __name__ == "__main__":
     )
     def db_schema(
         db: Annotated[str, Field(
-            description="逻辑数据库名，对应 config.yaml 中 databases 的 key。示例：aip4_nsos")],
+            description=f"逻辑数据库名，只能取：{_db_names}")],
         query: Annotated[str, Field(
             description="SQL SELECT 语句。示例：SELECT * FROM information_schema.COLUMNS WHERE TABLE_NAME='cnt'")],
     ) -> CallToolResult:
@@ -154,7 +179,7 @@ if __name__ == "__main__":
     )
     def oracle_query(
         db: Annotated[str, Field(
-            description="逻辑库名，对应 config.yaml 中 oracle_databases 的 key。示例：cmp6")],
+            description=f"逻辑库名，只能取：{_ora_names}（cmp6 的默认 schema 是 HICMPYZNEW）")],
         query: Annotated[str, Field(
             description="SQL SELECT 语句。示例：SELECT * FROM TPURSTKMAXMIN WHERE OPRORGCODE='9190R713'")],
     ) -> CallToolResult:
@@ -166,7 +191,7 @@ if __name__ == "__main__":
     )
     def nacos_config(
         action: Annotated[Literal["config", "search", "service"], Field(
-            description="操作类型：config / search / service")],
+            description="操作类型：config 查单个配置（需 dataId）/ search 搜配置（需 keyword）/ service 查服务实例（需 serviceName）")],
         dataId: Annotated[str | None, Field(
             description="配置 ID，如 aip-nsos.yml。action=config 时必填")] = None,
         group: Annotated[str, Field(
