@@ -1,0 +1,40 @@
+key: maindata-field
+short: MAINDATA
+name: 主数据字段类
+description: 新增一个主数据字段，从上游库经数据同步落到 POS 接口表。这六项是做过多次需求验证过的骨架。
+applies_to: 商品/门店/组织等主数据新增字段，需要透传到 POS 消费侧
+variables:
+  - { name: field,     label: 库列名,       required: true,  example: weigh_code,   hint: 上游或下游库里的列名 }
+  - { name: api_field, label: 接口报文字段, required: true,  example: weighCode,    hint: 同步报文里的字段名，常是列名的小驼峰 }
+  - { name: table,     label: 目标接口表,   required: true,  example: vctl_posplu,  hint: POS 消费的接口表 }
+items:
+  - key: SAME
+    title: "{field} 落库一致"
+    expected: "上游库、下游库、{table} 三处 {field} 同值"
+    pattern_key: consistency
+    priority: P0
+  - key: UPDATE
+    title: "同 key 连推两个不同 {field}"
+    expected: "三处都变成新值（{table} 靠 on duplicate key update 覆盖）"
+    pattern_key: overwrite
+    priority: P0
+  - key: MISSING
+    title: "报文不带 {api_field} 字段"
+    expected: "按 SD 口径断言：{table} 是否被写空、库内是否保留原值。两个位置要分别断言，不能套用同一个结论"
+    pattern_key: empty-fallback
+    priority: P0
+  - key: FALLBACK
+    title: "{field} 为空 + 旧字段有值"
+    expected: "回落结果与优先级顺序符合 SD；新旧字段都有值时以新字段为准"
+    pattern_key: empty-fallback
+    priority: P1
+  - key: BOUNDARY
+    title: "{field} 等于下游列宽 / 超一位"
+    expected: "恰好等于列宽时能写入；超长是整条记录同步失败进错误表，不是只丢这一个字段"
+    pattern_key: boundary-length
+    priority: P1
+  - key: BASELINE
+    title: "改动前由旧字段赋值的存量行"
+    expected: "SQL join 比对上下游与 {table}，N/N 全等（回归基线）"
+    pattern_key: regression
+    priority: P1

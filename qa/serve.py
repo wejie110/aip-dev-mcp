@@ -665,6 +665,60 @@ def serve(host="0.0.0.0", port=8899):
                 return {"title": "组员接入说明", "markdown": text}
         return JSONResponse({"error": "找不到 组员接入.md（应在 doc/qa/ 下）"}, status_code=404)
 
+    # ── P2：用例模板与导出（人工触发，不参与登记流程）──────────────────
+
+    class TplIn(BaseModel):
+        jira: str
+        template: str
+        vars: dict = {}
+        overwrite: bool = False
+        author: Optional[str] = None
+
+    @app.get("/api/templates")
+    def _templates():
+        from . import template as tp
+        items = tp.list_templates()
+        return {"count": len(items), "items": items}
+
+    @app.post("/api/template/preview")
+    def _tpl_preview(t: TplIn):
+        from . import template as tp
+        try:
+            st = tp.apply_template(t.jira, t.template, t.vars, dry_run=True)
+        except SystemExit as ex:
+            return JSONResponse({"error": str(ex)}, status_code=400)
+        return {"added": st["added"], "skipped": st["skipped"], "items": st["preview"]}
+
+    @app.post("/api/template/apply")
+    def _tpl_apply(t: TplIn):
+        from . import template as tp
+        if not (t.author or "").strip():
+            return JSONResponse({"error": "请先在右上角登记身份"}, status_code=400)
+        try:
+            st = tp.apply_template(t.jira, t.template, t.vars, overwrite=t.overwrite,
+                                   applied_by=t.author.strip())
+        except SystemExit as ex:
+            return JSONResponse({"error": str(ex)}, status_code=400)
+        return {"added": st["added"], "updated": st["updated"], "skipped": st["skipped"]}
+
+    @app.post("/api/export-cases/{jira}")
+    def _export_cases(jira: str):
+        from . import export as ex
+        try:
+            st = ex.export_cases(jira)
+        except SystemExit as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return {k: st[k] for k in ("jira", "dir", "added", "updated", "unchanged", "deactivated")}
+
+    @app.get("/api/replay/{jira}")
+    def _replay(jira: str):
+        from . import replay as rp
+        try:
+            res = rp.build(jira)
+        except SystemExit as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return res
+
     @app.get("/")
     def _index():
         return FileResponse(os.path.join(web_dir, "index.html"))

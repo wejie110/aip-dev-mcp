@@ -30,6 +30,19 @@ def _resolve():
     )
 
 
+def win_to_wsl(p):
+    """Windows 盘符路径在 WSL 下转成 /mnt/x/...。
+    配置文件里写的是 D:\\...，在 WSL 里直接当路径用会建出字面量目录或找不到文件。"""
+    import os as _os
+    import re as _re
+    if not p or _os.name == "nt":
+        return p
+    m = _re.match(r"^([A-Za-z]):[\\/](.*)$", p)
+    if m:
+        return "/mnt/" + m.group(1).lower() + "/" + m.group(2).replace("\\", "/")
+    return p
+
+
 def connect(autocommit=False):
     import pymysql
     cfg = _resolve()

@@ -1,0 +1,39 @@
+key: api-crud
+short: APICRUD
+name: 接口类（新增/修改/查询）
+description: 新增或改造一个对外接口。骨架按「正常 → 校验 → 边界 → 并发」四层走。
+applies_to: gateway 接口、内部 REST 接口、RPC 服务方法
+variables:
+  - { name: method,  label: 接口方法名, required: true, example: nsos.getCg,        hint: gateway 方法名或 HTTP 路径 }
+  - { name: entity,  label: 业务对象,   required: true, example: 采购单,            hint: 这个接口操作的东西 }
+items:
+  - key: NORMAL
+    title: "{method} 正常请求"
+    expected: "返回成功码，{entity} 数据与入参一致；落库字段逐个核对"
+    pattern_key: consistency
+    priority: P0
+  - key: REQUIRED-MISSING
+    title: "{method} 必填参数缺失"
+    expected: "缺任一必填项都返回明确错误码与字段名，不落脏数据"
+    pattern_key: empty-fallback
+    priority: P0
+  - key: ILLEGAL
+    title: "{method} 非法参数（格式/类型/越界）"
+    expected: "逐项返回参数校验错误，不进入业务逻辑"
+    pattern_key: validation
+    priority: P1
+  - key: NO-DATA
+    title: "{method} 查询无匹配数据"
+    expected: "返回空集合而非报错；分页结构完整（total=0）"
+    pattern_key: empty-fallback
+    priority: P1
+  - key: PAGE
+    title: "{method} 分页边界（首页/末页/超范围）"
+    expected: "首页正常；末页不重复不丢行；超出总页数返回空集合"
+    pattern_key: boundary-length
+    priority: P1
+  - key: CONCURRENT
+    title: "{method} 并发重复提交"
+    expected: "幂等或明确拒绝，{entity} 不会重复落库"
+    pattern_key: idempotent
+    priority: P2

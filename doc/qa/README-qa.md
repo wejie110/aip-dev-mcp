@@ -26,6 +26,46 @@ cd /mnt/d/histoneGitFiles/aip-dev-mcp
 ~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa stats 8247
 ```
 
+### P2：用例资产化（**人工触发，不参与自动流程**）
+
+这三条命令不会在登记测试结果时自动跑。agent 只会登记，不会自己套模板或导文件。
+
+```bash
+# ① 从 SD 文档导入用例与测试范围（幂等：按 sd_ref 更新，不会重复建）
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa import-sd HIAIP-8287 --dry-run
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa import-sd HIAIP-8287
+
+# ② 套用例模板（默认只新增，已存在同 case_key 的跳过）
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa template list
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa template apply HIAIP-8311 maindata-field \
+  --var field=weigh_code --var api_field=weighCode --var table=vctl_posplu --dry-run --show
+
+# ③ 导出用例到 aip-doc/test-cases/{JIRA}/（内容没变不写盘）
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa export HIAIP-8311 --dry-run
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa export HIAIP-8311
+
+# ④ 复测清单：上一轮 FAIL/BLOCKED 的用例（只读，不改数据）
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa replay HIAIP-8247
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa replay HIAIP-8247 --write   # 落盘 qa-data/{JIRA}/replay-{run_no}.md
+~/.hermes/venvs/aip-dev-mcp/bin/python3 -m qa replay HIAIP-8247 --json    # 结构化输出
+```
+
+看板详情页头部也有三个按钮：**复测清单 / 套模板 / 导出用例**。
+
+- 模板放 `qa-data/templates/*.yaml`，改完即时生效（每次读文件）。当前五个：
+  | 模板 | 用途 | 用例数 |
+  |---|---|---|
+  | `maindata-field` | 主数据字段透传到 POS 接口表 | 6 |
+  | `api-crud` | 接口新增/修改/查询 | 6 |
+  | `page-config` | 后台配置页（列表+表单） | 8 |
+  | `pay-channel` | 支付渠道对接（正向/逆向/对账） | 8 |
+  | `data-sync` | 数据同步 / 定时任务 | 6 |
+
+- 模板生成的 `case_key` 形如 `TMPL-MAINDATA-MISSING`，跨需求同名 → 可直接横向对比"这个检查点挂过几次"
+- `import-sd` 遇到"该需求已有非标准 sd_ref 的手工用例"会停下告警，确认不重复再加 `--force`
+- 导出目标目录在 `config.yaml` 的 `export.test_cases_root`
+- `replay` 只出清单不执行——平台不跑测试，跑完要用 `qa_case` 登记到新一轮
+
 数据库连接：优先读环境变量 `QA_DB_HOST/QA_DB_PORT/QA_DB_USER/QA_DB_PASSWORD/QA_DB_NAME`，
 没设则复用 `aip-dev-mcp/config.yaml` 里的 `starbucks-db`（不在本仓库二次保存密码）。
 

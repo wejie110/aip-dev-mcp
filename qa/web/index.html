@@ -326,6 +326,40 @@
     color:var(--ink);font:500 11.5px/1 inherit;padding:0 6px;outline:none;cursor:pointer}
   .status-edit select:hover{border-color:#cfccc4}
   .status-edit .src{font:400 9.5px/1 var(--mono);color:var(--ink3)}
+  /* ── P2：详情页操作与套模板弹窗 ── */
+  .hdr-actions{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .hbtn{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:5px;
+    font:500 11.5px/1 inherit;padding:7px 11px;cursor:pointer;white-space:nowrap}
+  .hbtn:hover{border-color:#cfccc4;color:var(--ink)}
+  .hbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .hbtn.primary:hover{background:#8d3528;border-color:#8d3528}
+  .hbtn:disabled{opacity:.45;cursor:not-allowed}
+  .tpl-mask{position:fixed;inset:0;background:rgba(20,19,18,.42);display:flex;
+    align-items:center;justify-content:center;z-index:60;padding:24px}
+  .tpl-mask.hide{display:none}
+  .tpl-card{background:#fff;border-radius:10px;width:min(780px,94vw);max-height:86vh;
+    display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.22)}
+  .tpl-head{display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;border-bottom:1px solid var(--line)}
+  .tpl-head h3{margin:0;font-size:14px;font-weight:600}
+  .tpl-head .jira{font:600 11.5px/1 var(--mono);color:var(--accent)}
+  .tpl-head .x{border:0;background:none;font-size:16px;color:var(--ink3);cursor:pointer}
+  .tpl-body{padding:16px 18px;overflow:auto;flex:1}
+  .tpl-body .desc{color:var(--ink3);font-size:12px;margin:0 0 14px;line-height:1.6}
+  .tpl-vars{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-bottom:16px}
+  .tpl-vars .f{display:flex;flex-direction:column;gap:4px}
+  .tpl-vars label{font-size:11.5px;color:var(--ink3)}
+  .tpl-vars input{height:30px;border:1px solid var(--line);border-radius:6px;
+    padding:0 8px;font:400 12.5px/1 inherit;outline:none}
+  .tpl-vars input:focus{border-color:var(--accent)}
+  .tpl-prev{border-top:1px solid var(--line);padding-top:12px;font-size:12px;
+    max-height:300px;overflow:auto}
+  .tpl-prev table{width:100%;border-collapse:collapse}
+  .tpl-prev th,.tpl-prev td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+  .tpl-prev th{color:var(--ink3);font-weight:500;font-size:11px}
+  .tpl-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 18px;border-top:1px solid var(--line)}
+  .tpl-foot .ow{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px}
   @media (max-width:1080px){.brand small{display:none}}
   @media (max-width:900px){.brand{display:none} .search{flex:1 1 auto}}
   @media (max-width:900px){.sidebar{display:none} main{padding:16px}}
@@ -389,6 +423,29 @@
     <div class="login-err" id="login-err"></div>
     <button class="login-btn" id="login-go">进入</button>
     <div class="login-foot">3~5 人团队 · 不做密码校验 · 换身份点右上角头像</div>
+  </div>
+</div>
+
+<!-- 套用例模板（人工触发：选模板 → 填变量 → 预览 → 确认） -->
+<div class="tpl-mask hide" id="tpl-mask">
+  <div class="tpl-card">
+    <div class="tpl-head">
+      <h3>套用例模板 <span class="jira" id="tpl-jira"></span></h3>
+      <button class="x" id="tpl-close">✕</button>
+    </div>
+    <div class="tpl-body">
+      <div class="mode" style="margin-bottom:12px" id="tpl-pick"></div>
+      <p class="desc" id="tpl-desc">选一个模板，填好变量后点「预览」。</p>
+      <div class="tpl-vars" id="tpl-vars"></div>
+      <div class="tpl-prev" id="tpl-prev"><span class="muted">还没有预览。</span></div>
+    </div>
+    <div class="tpl-foot">
+      <label class="ow"><input type="checkbox" id="tpl-overwrite"> 覆盖已存在的同编号用例</label>
+      <span>
+        <button class="hbtn" id="tpl-preview">预览</button>
+        <button class="hbtn primary" id="tpl-apply" disabled>确认写入</button>
+      </span>
+    </div>
   </div>
 </div>
 
@@ -763,6 +820,11 @@ function renderMain() {
   <div class="req-head">
     <span class="jira">${esc(r.jira)}</span><h1>${esc(r.title)}</h1>
     ${(r.related || []).map(j => `<span class="b b-soft">${esc(j)}</span>`).join("")}
+    <span class="hdr-actions">
+      <button class="hbtn" id="btn-replay">复测清单</button>
+      <button class="hbtn" id="btn-tpl">套模板</button>
+      <button class="hbtn" id="btn-exp">导出用例</button>
+    </span>
   </div>
   <div class="meta">
     <div><span>状态</span><span class="status-edit">
@@ -810,6 +872,28 @@ function renderMain() {
     数据源：<code>aip_qa</code> 库（${esc($("#conn").textContent)}）· 需求 <code>${esc(r.jira)}</code>
     ${r.runs.map(x => x.reportPath ? `<br>报告：<code>${esc(x.reportPath)}</code>` : "").join("")}
   </div>`;
+  const bt = $("#btn-tpl"), be = $("#btn-exp"), br = $("#btn-replay");
+  if (bt) bt.onclick = () => openTplDialog(r.jira);
+  if (be) be.onclick = async () => {
+    if (!confirm(`把 ${r.jira} 的用例导出到 test-cases 目录？\n（内容没变的文件不会重写）`)) return;
+    be.disabled = true;
+    try {
+      const d = await postJSON(`/api/export-cases/${encodeURIComponent(r.jira)}`, {});
+      alert(`导出完成\n新增 ${d.added}｜更新 ${d.updated}｜未变 ${d.unchanged}\n目录：${d.dir}`);
+    } catch (e) {
+      alert("导出失败：" + e.message);
+    } finally { be.disabled = false; }
+  };
+  if (br) br.onclick = async () => {
+    try {
+      const d = await api(`/api/replay/${encodeURIComponent(r.jira)}`);
+      if (!d.count) { alert(`上一轮（${d.run_no}）没有 FAIL / BLOCKED，不需要复测。`); return; }
+      alert(`基于 ${d.run_no}：待复测 ${d.count} 条（FAIL ${d.fail_cnt} / BLOCKED ${d.blocked_cnt}）\n\n`
+        + d.items.map(i => `${i.case_key}  ${i.title}（${i.verdict}${i.fail_owner ? " · " + i.fail_owner : ""}）`).join("\n"));
+    } catch (e) {
+      alert("取复测清单失败：" + e.message);
+    }
+  };
   $("#main").querySelectorAll(".tab").forEach(b => { b.onclick = () => { state.tab = b.dataset.tab; renderPane(); markTab(); }; });
   const hs = $("#hdr-status");
   if (hs) {
@@ -1093,6 +1177,58 @@ function paneEvidence(r) {
     </div>`).join("")}</div>`;
 }
 
+/* ============ P2：套模板 / 导出 / 复测清单（人工触发） ============ */
+let TPL_CACHE = null;
+
+function currentTpl() {
+  const bs = [...$("#tpl-pick").querySelectorAll("button")];
+  const i = bs.findIndex(b => b.classList.contains("on"));
+  return TPL_CACHE && TPL_CACHE[i] ? TPL_CACHE[i] : null;
+}
+
+function renderTplVars(tpl) {
+  $("#tpl-desc").textContent = tpl.description || "";
+  $("#tpl-vars").innerHTML = (tpl.variables || []).map(v => `
+    <div class="f"><label>${esc(v.label || v.name)}${v.required ? " *" : ""}</label>
+      <input data-name="${esc(v.name)}" placeholder="${esc(v.example || "")}"></div>`).join("");
+  $("#tpl-prev").innerHTML = '<span class="muted">还没有预览。</span>';
+  $("#tpl-apply").disabled = true;
+}
+
+function tplVars() {
+  const o = {};
+  $("#tpl-vars").querySelectorAll("input").forEach(i => {
+    if (i.value.trim()) o[i.dataset.name] = i.value.trim();
+  });
+  return o;
+}
+
+async function openTplDialog(jira) {
+  $("#tpl-jira").textContent = jira;
+  $("#tpl-mask").dataset.jira = jira;
+  $("#tpl-mask").classList.remove("hide");
+  $("#tpl-prev").innerHTML = '<span class="muted">还没有预览。</span>';
+  $("#tpl-apply").disabled = true;
+  if (!TPL_CACHE) {
+    const d = await api("/api/templates");
+    TPL_CACHE = d.items || [];
+  }
+  if (!TPL_CACHE.length) {
+    $("#tpl-pick").innerHTML = '<span class="muted">没有可用模板（qa-data/templates 为空）</span>';
+    return;
+  }
+  $("#tpl-pick").innerHTML = TPL_CACHE.map((t, i) =>
+    `<button data-i="${i}" class="${i === 0 ? "on" : ""}">${esc(t.name)}</button>`).join("");
+  $("#tpl-pick").querySelectorAll("button").forEach(b => {
+    b.onclick = () => {
+      $("#tpl-pick").querySelectorAll("button").forEach(x => x.classList.remove("on"));
+      b.classList.add("on");
+      renderTplVars(TPL_CACHE[+b.dataset.i]);
+    };
+  });
+  renderTplVars(TPL_CACHE[0]);
+}
+
 /* ============ 接入说明（组员自己看，不用找你要文件） ============ */
 async function renderGuide() {
   $("#main").innerHTML = `<div class="loading">加载接入说明…</div>`;
@@ -1238,6 +1374,41 @@ $("#btn-lib").onclick = async () => {
   renderWho();
   $("#who-chip").onclick = showLogin;
   $("#login-go").onclick = () => doLogin();
+
+  // P2：套模板弹窗（人工触发，不参与登记流程）
+  $("#tpl-close").onclick = () => $("#tpl-mask").classList.add("hide");
+  $("#tpl-mask").onclick = (e) => { if (e.target.id === "tpl-mask") $("#tpl-mask").classList.add("hide"); };
+  $("#tpl-preview").onclick = async () => {
+    const tpl = currentTpl();
+    if (!tpl) return;
+    const jira = $("#tpl-mask").dataset.jira;
+    try {
+      const d = await postJSON("/api/template/preview",
+        { jira, template: tpl.key, vars: tplVars() });
+      $("#tpl-prev").innerHTML = `
+        <div style="margin-bottom:8px">新增 <b>${d.added}</b> 条${d.skipped ? `，已存在跳过 <b>${d.skipped}</b> 条` : ""}</div>
+        <table><thead><tr><th>用例编号</th><th>场景</th><th>类别</th><th>优先级</th></tr></thead>
+        <tbody>${d.items.map(c => `<tr><td class="mono">${esc(c.case_key)}</td><td>${esc(c.title)}</td>
+          <td class="muted">${bi(CN.cat, c.category)}</td><td class="mono">${esc(c.priority)}</td></tr>`).join("")}</tbody></table>`;
+      $("#tpl-apply").disabled = d.added === 0;
+    } catch (e) { alert("预览失败：" + e.message); }
+  };
+  $("#tpl-apply").onclick = async () => {
+    const tpl = currentTpl();
+    if (!tpl) return;
+    const jira = $("#tpl-mask").dataset.jira;
+    const author = (localStorage.getItem("qa_author") || "").trim();
+    if (!author) { showLogin(); return; }
+    try {
+      const d = await postJSON("/api/template/apply", {
+        jira, template: tpl.key, vars: tplVars(), author,
+        overwrite: $("#tpl-overwrite").checked,
+      });
+      $("#tpl-mask").classList.add("hide");
+      alert(`已写入：新增 ${d.added} 条，覆盖 ${d.updated} 条，跳过 ${d.skipped} 条`);
+      await refreshAll();
+    } catch (e) { alert("写入失败：" + e.message); }
+  };
   $("#login-name").addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); doLogin(); }
   });

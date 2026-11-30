@@ -92,6 +92,98 @@ def cmd_render(args):
     return 0
 
 
+def cmd_import_sd(args):
+    import os
+    from . import import_sd as isd
+    try:
+        st = isd.import_sd(args.jira, path=args.file, dry_run=args.dry_run, force=args.force)
+    except SystemExit as e:
+        print(f"✘ {e}")
+        return 2
+    tag = "（dry-run，未写库）" if args.dry_run else ""
+    print(f"\n✔ {st['jira']}  ←  {os.path.basename(st['file'])}{tag}")
+    print(f"  用例：新增 {st['added']}｜更新 {st['updated']}｜跳过 {st['skipped']}")
+    print(f"  范围项：新增 {st['scopes_added']}")
+    for w in st["warnings"]:
+        print(f"  ! {w}")
+    return 0
+
+
+def cmd_template(args):
+    from . import template as tp
+    if args.action == "list":
+        rows = tp.list_templates()
+        if not rows:
+            print(f"模板目录里没有 yaml：{tp.templates_dir()}")
+            return 0
+        for t in rows:
+            if t.get("error"):
+                print(f"  ✘ {t['key']}: {t['error']}")
+                continue
+            vs = "、".join(f"{v['name']}<{v.get('label', '')}>" for v in t["variables"])
+            print(f"\n  {t['key']}  ({t['name']})")
+            print(f"    {t['description']}")
+            print(f"    变量：{vs}")
+            print(f"    用例：{t['itemCnt']} 条")
+        return 0
+
+    # apply
+    vars = {}
+    for kv in (args.var or []):
+        if "=" not in kv:
+            print(f"✘ --var 要写成 k=v，收到：{kv}")
+            return 2
+        k, v = kv.split("=", 1)
+        vars[k.strip()] = v.strip()
+    try:
+        st = tp.apply_template(args.jira, args.template, vars,
+                               overwrite=args.overwrite, dry_run=args.dry_run, applied_by=args.by)
+    except SystemExit as e:
+        print(f"✘ {e}")
+        return 2
+    tag = "（dry-run，未写库）" if args.dry_run else ""
+    print(f"\n✔ {st['jira']}  ←  模板 {st['template']}（前缀 TMPL-{st['short']}）{tag}")
+    print(f"  新增 {st['added']}｜覆盖 {st['updated']}｜跳过（已存在）{st['skipped']}")
+    if args.dry_run or args.show:
+        print("\n  将生成的用例：")
+        for c in st["preview"]:
+            print(f"    {c['case_key']:34} [{c['category']}/{c['priority']}] {c['title']}")
+    return 0
+
+
+def cmd_export(args):
+    from . import export as ex
+    try:
+        st = ex.export_cases(args.jira, root=args.root, dry_run=args.dry_run)
+    except SystemExit as e:
+        print(f"✘ {e}")
+        return 2
+    tag = "（dry-run，未写盘）" if args.dry_run else ""
+    print(f"\n✔ {st['jira']}  →  {st['dir']}{tag}")
+    print(f"  新增 {st['added']}｜更新 {st['updated']}｜未变（跳过）{st['unchanged']}｜标记失效 {st['deactivated']}")
+    if st["files"]:
+        print("  写入的文件：" + "、".join(st["files"][:8]) + ("…" if len(st["files"]) > 8 else ""))
+    return 0
+
+
+def cmd_replay(args):
+    from . import replay as rp
+    try:
+        res = rp.write(args.jira, args.round) if args.write else rp.build(args.jira, args.round)
+    except SystemExit as e:
+        print(f"✘ {e}")
+        return 2
+    if args.json:
+        import json
+        print(json.dumps({k: v for k, v in res.items() if k != "markdown"},
+                         ensure_ascii=False, indent=2))
+        return 0
+    print(res["markdown"])
+    if args.write:
+        print(f"\n✔ 已写入 {res['path']}")
+    return 0
+
+
 def cmd_serve(args):
     from . import serve as sv
     sv.serve(args.host, args.port)
@@ -136,6 +228,38 @@ def main(argv=None):
     pm.add_argument("--host", default="0.0.0.0")
     pm.add_argument("--port", type=int, default=8900)
     pm.set_defaults(func=cmd_mcp)
+
+    pisd = sub.add_parser("import-sd", help="从 SD 文档导入用例与测试范围（人工触发）")
+    pisd.add_argument("jira", help="JIRA 号，如 HIAIP-8287")
+    pisd.add_argument("--file", default=None, help="SD 文件路径；不给则按 JIRA 号自动查找")
+    pisd.add_argument("--dry-run", action="store_true", help="只解析不写库")
+    pisd.add_argument("--force", action="store_true",
+                      help="忽略「已有手工用例、可能重复」的告警，强制导入")
+    pisd.set_defaults(func=cmd_import_sd)
+
+    pt = sub.add_parser("template", help="用例模板（人工触发）")
+    pt.add_argument("action", choices=["list", "apply"])
+    pt.add_argument("jira", nargs="?", help="apply 时必填：JIRA 号")
+    pt.add_argument("template", nargs="?", help="apply 时必填：模板 key")
+    pt.add_argument("--var", action="append", metavar="k=v", help="变量，可多次给")
+    pt.add_argument("--overwrite", action="store_true", help="覆盖已存在的同 case_key 用例")
+    pt.add_argument("--dry-run", action="store_true", help="只预览不写库")
+    pt.add_argument("--show", action="store_true", help="执行后打印生成的用例")
+    pt.add_argument("--by", default=None, help="操作人（记进 qa_template_apply）")
+    pt.set_defaults(func=cmd_template)
+
+    pe = sub.add_parser("export", help="导出需求的用例到 test-cases 目录（人工触发）")
+    pe.add_argument("jira")
+    pe.add_argument("--root", default=None, help="导出根目录，默认取 config.yaml 的 export.test_cases_root")
+    pe.add_argument("--dry-run", action="store_true", help="只算差异不写盘")
+    pe.set_defaults(func=cmd_export)
+
+    prp = sub.add_parser("replay", help="生成复测清单（上一轮 FAIL/BLOCKED，只读）")
+    prp.add_argument("jira")
+    prp.add_argument("--round", type=int, default=None, help="第几轮；不给取最近一轮")
+    prp.add_argument("--write", action="store_true", help="写到 qa-data/{JIRA}/replay-{run_no}.md")
+    prp.add_argument("--json", action="store_true", help="输出结构化 JSON（不含 markdown）")
+    prp.set_defaults(func=cmd_replay)
 
     args = p.parse_args(argv)
     return args.func(args)

@@ -1,0 +1,48 @@
+key: pay-channel
+short: PAYCH
+name: 支付渠道对接
+description: 接入一个第三方支付渠道（银行、扫码、代扣）。骨架覆盖正向、逆向与对账。
+applies_to: 建行/平安等银行渠道、微信支付宝、扫码支付
+variables:
+  - { name: channel, label: 渠道名, required: true, example: 建行聚合支付, hint: 客户能识别的渠道叫法 }
+items:
+  - key: SUCCESS
+    title: "{channel} 支付成功"
+    expected: "渠道返回成功后本地订单置成功、金额一致、流水号回填"
+    pattern_key: consistency
+    priority: P0
+  - key: FAIL
+    title: "{channel} 支付失败"
+    expected: "渠道失败码正确映射到本地状态与提示；订单不置成功"
+    pattern_key: validation
+    priority: P0
+  - key: REFUND
+    title: "{channel} 全额退款"
+    expected: "退款金额与原单一致；原单与退款单状态都正确流转"
+    pattern_key: consistency
+    priority: P0
+  - key: PARTIAL-REFUND
+    title: "{channel} 部分退款（含多次累计）"
+    expected: "多次部分退款累计不超过原额；超额被拒"
+    pattern_key: boundary-length
+    priority: P0
+  - key: IDEMPOTENT
+    title: "{channel} 重复请求 / 重复回调"
+    expected: "同一笔不重复扣款、不重复记账；重复回调返回成功但不改状态"
+    pattern_key: idempotent
+    priority: P0
+  - key: SIGN
+    title: "{channel} 回调验签"
+    expected: "验签失败的回调被拒且留日志；验签通过的才处理"
+    pattern_key: validation
+    priority: P0
+  - key: TIMEOUT
+    title: "{channel} 渠道超时 / 无响应"
+    expected: "本地订单进入待确认状态，可通过对账或查询补偿；不擅自置成功或失败"
+    pattern_key: boundary-length
+    priority: P1
+  - key: RECON
+    title: "{channel} 对账"
+    expected: "渠道流水与本地流水逐笔匹配；单边账（长款/短款）能落到差异表"
+    pattern_key: regression
+    priority: P1

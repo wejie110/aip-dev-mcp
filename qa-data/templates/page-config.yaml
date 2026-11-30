@@ -1,0 +1,48 @@
+key: page-config
+short: PAGECFG
+name: 页面配置类
+description: 新增一个后台配置页（列表 + 表单）。
+applies_to: 商务助手/BOH 的配置页、主数据维护页
+variables:
+  - { name: page, label: 页面名, required: true, example: 屏幕广告配置, hint: 菜单上的名字 }
+items:
+  - key: LIST
+    title: "{page} 列表展示"
+    expected: "列名与顺序符合设计；空值显示为 -；分页与排序正确"
+    pattern_key: consistency
+    priority: P1
+  - key: DETAIL
+    title: "{page} 详情回显"
+    expected: "所有已存字段按原值回显，含空串与 null 的区分"
+    pattern_key: consistency
+    priority: P0
+  - key: CREATE
+    title: "{page} 新增保存"
+    expected: "落库字段与表单一致；必填校验生效；列表立即可见"
+    pattern_key: consistency
+    priority: P0
+  - key: UPDATE
+    title: "{page} 修改保存"
+    expected: "只改提交的字段；未提交的保持原值（或按设计整单覆盖，要写清口径）"
+    pattern_key: overwrite
+    priority: P0
+  - key: CLEAR
+    title: "{page} 清空字段后保存"
+    expected: "落库为空（不是旧值残留）；重新进入详情显示为空"
+    pattern_key: empty-fallback
+    priority: P0
+  - key: READONLY
+    title: "{page} 查看态只读"
+    expected: "所有控件不可编辑；不出现保存按钮"
+    pattern_key: validation
+    priority: P1
+  - key: I18N
+    title: "{page} 中英文案"
+    expected: "切英文后无中文残留；长文案不撑破布局"
+    pattern_key: consistency
+    priority: P2
+  - key: FRONT-VALIDATE
+    title: "{page} 前端校验拦截"
+    expected: "超长/非法格式在前端就拦住并给提示，不发请求"
+    pattern_key: boundary-length
+    priority: P1

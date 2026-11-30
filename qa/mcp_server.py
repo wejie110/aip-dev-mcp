@@ -269,6 +269,26 @@ def tool_query(jira: str = None):
         conn.close()
 
 
+def tool_replay(jira: str, round_no=None):
+    """复测清单：上一轮 FAIL/BLOCKED 的用例（只读）。"""
+    from . import replay as rp
+    try:
+        res = rp.build(jira, round_no)
+    except SystemExit as e:
+        raise ValueError(str(e))
+    # 只回结构化的部分，markdown 太长不适合进模型上下文
+    return {
+        "jira": res["jira"], "run_no": res["run_no"], "round_no": res["round_no"],
+        "count": res["count"], "fail_cnt": res["fail_cnt"], "blocked_cnt": res["blocked_cnt"],
+        "items": [{
+            "case_key": i["case_key"], "title": i["title"], "verdict": i["verdict"],
+            "expected": i["expected"], "fail_reason": i["fail_reason"],
+            "fail_owner": i["fail_owner"], "priority": i["priority"],
+        } for i in res["items"]],
+        "start_args": res["start_args"],
+    }
+
+
 def tool_search(q: str):
     """全局搜索：JIRA 号（含关联号）/ 需求名 / 用例 / 走查发现。"""
     if not q or not q.strip():
@@ -377,6 +397,17 @@ def build():
     @srv.tool(name="qa_search", description="全局搜索：JIRA 号（含合批的关联号）、需求名、用例场景、走查发现。")
     def _search(q: Annotated[str, Field(description="搜索词，如 8248 或 箱数")]):
         return tool_search(q)
+
+    @srv.tool(
+        name="qa_replay",
+        description="复测清单：列出上一轮 FAIL/BLOCKED 的用例及当时的预期、实际、失败原因。"
+                    "只读不改数据。拿到后在新一轮里用 qa_case 按这些 case_key 重新登记。",
+    )
+    def _replay(
+        jira: Annotated[str, Field(description="JIRA 号，如 HIAIP-8247")],
+        round_no: Annotated[int | None, Field(description="第几轮；不给则取最近一轮")] = None,
+    ):
+        return tool_replay(jira, round_no)
 
     return srv
 

@@ -117,3 +117,12 @@ nacos:
   namespace: "aip"
   username: "nacos"
   password: "xxxx"
+
+# ── qa 平台 P2：导入/导出的路径（人工触发，不进自动流程）──────────────
+# SD 文档根目录，import-sd 按 JIRA 号在这里找 *.md
+sd:
+  root: "D:\\histoneGitFiles\\aip-doc\\sd"
+
+# 用例导出根目录，export 会在下面按需求号建文件夹
+export:
+  test_cases_root: "D:\\histoneGitFiles\\aip-doc\\test-cases"

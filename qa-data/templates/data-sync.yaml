@@ -1,0 +1,39 @@
+key: data-sync
+short: DATASYNC
+name: 数据同步 / 定时任务
+description: 新增或改造一条数据同步链路（xxl-job、MQ 消费、定时拉取）。
+applies_to: 主数据下发、报表抽取、跨库同步
+variables:
+  - { name: job,   label: 任务名,   required: true, example: 商品主数据初始化下发, hint: 任务/队列名 }
+  - { name: table, label: 目标表,   required: true, example: vctl_posplu,            hint: 数据最终落到哪 }
+items:
+  - key: FULL
+    title: "{job} 全量同步"
+    expected: "首次全量后 {table} 行数与源端一致；无重复无遗漏"
+    pattern_key: consistency
+    priority: P0
+  - key: INCR
+    title: "{job} 增量同步"
+    expected: "只带走变更的数据；未变更的行不被重写"
+    pattern_key: consistency
+    priority: P0
+  - key: POSITION
+    title: "{job} 位点推进"
+    expected: "成功后才推进位点；失败重跑不丢不重"
+    pattern_key: idempotent
+    priority: P0
+  - key: RETRY
+    title: "{job} 失败重试"
+    expected: "单条失败不阻断整批；失败进入错误表可重放；重放成功后错误表清理"
+    pattern_key: idempotent
+    priority: P0
+  - key: EMPTY
+    title: "{job} 源端无数据"
+    expected: "正常结束不报错；不清空目标表已有数据"
+    pattern_key: empty-fallback
+    priority: P1
+  - key: BATCH
+    title: "{job} 大数据量分片"
+    expected: "分片边界不重不漏；单批超时能续跑"
+    pattern_key: boundary-length
+    priority: P1
