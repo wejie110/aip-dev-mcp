@@ -20,5 +20,6 @@ qa-data/**/evidence/*.zip
 qa-data/**/evidence/*.tar.gz
 
 # evidence 里的临时脚本含明文连接密码（MySQL/MQ），不进公开仓库；
-# 本地保留可复现，确需入库请先把密码换成占位符
+# 本地保留可复现，确需入库请先把密码换成占位符（见 *_模板.py）
 qa-data/**/evidence/*.py
+!qa-data/**/evidence/*_模板.py
