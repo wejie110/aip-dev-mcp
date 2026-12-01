@@ -85,23 +85,25 @@ data: {"jsonrpc":"2.0","id":1,"result":{
 
 ```
 qa_start     required=['jira', 'title', 'author', 'scope_items']
+qa_brief     required=['jira']
 qa_case      required=['run_no', 'case_key', 'title', 'expected', 'verdict']
 qa_finding   required=['run_no', 'finding_no', 'finding_type', 'title']
 qa_finish    required=['run_no']
 qa_query     required=[]
 qa_search    required=['q']
+qa_replay    required=['jira']
 ```
 
-（实测 6 个，一个不多一个不少。）
+（实测 8 个。这份清单会随服务端长，别把它当固定数字——用 `tools/list` 现查为准。）
 
 ### 第 4 步：宿主把这些塞进模型的上下文
 
-这一步没有报文，但它是整个协议最要紧的地方。**模型每次请求都会带着这 6 个工具的名字、描述、参数结构。** 不管这一轮要不要用它们。
+这一步没有报文，但它是整个协议最要紧的地方。**模型每次请求都会带着这 8 个工具的名字、描述、参数结构。** 不管这一轮要不要用它们。
 
 这就解释了两件事：
 
 - 为什么工具多了会变笨：上下文被无关描述占着，选错概率上升。
-- 为什么 qa 平台只开 6 个工具，不把 `db_schema`、`oracle_query` 也塞进来。
+- 为什么 qa 平台只开 8 个工具，不把 `db_schema`、`oracle_query` 也塞进来。
 
 ### 第 5 步：模型决定调哪个
 
