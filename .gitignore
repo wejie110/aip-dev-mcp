@@ -23,3 +23,7 @@ qa-data/**/evidence/*.tar.gz
 # 本地保留可复现，确需入库请先把密码换成占位符（见 *_模板.py）
 qa-data/**/evidence/*.py
 !qa-data/**/evidence/*_模板.py
+
+# 轮次草稿是中间态（qa_start 写了、qa_finish 还没调），不是正式记录；
+# qa_finish 落库后会生成 run.json 并把 draft 删掉
+qa-data/**/draft.json
