@@ -69,6 +69,43 @@ def _next_run_no(cur, jira):
 
 # ------------------------------------------------------------------ 工具实现
 
+def tool_brief(jira: str, desc_md=None, design_md=None, desc_src=None):
+    """补需求描述与设计摘要（markdown）。qa_start 不收这两段，必须单独调。"""
+    if not jira:
+        raise ValueError("jira 必填")
+    if not (desc_md or design_md):
+        raise ValueError("desc_md 与 design_md 至少给一个")
+    MAX = 30000
+    for name, val in (("desc_md", desc_md), ("design_md", design_md)):
+        if val and len(val) > MAX:
+            raise ValueError(f"{name} 太长（{len(val)} 字符），上限 {MAX}")
+
+    conn = db.connect(autocommit=True)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM qa_requirement WHERE jira_no=%s", (jira,))
+            row = cur.fetchone()
+            if not row:
+                raise ValueError(f"需求 {jira} 还没登记，先 qa_start 开一轮再补需求/设计")
+            sets, params = [], []
+            if desc_md:
+                sets.append("desc_md=%s"); params.append(desc_md)
+            if design_md:
+                sets.append("design_md=%s"); params.append(design_md)
+            if desc_src:
+                sets.append("desc_src=%s"); params.append(desc_src)
+            params.append(row.get("id"))
+            cur.execute(f"UPDATE qa_requirement SET {', '.join(sets)} WHERE id=%s", params)
+            cur.execute("""SELECT CHAR_LENGTH(COALESCE(desc_md,'')) d,
+                                  CHAR_LENGTH(COALESCE(design_md,'')) g, desc_src
+                             FROM qa_requirement WHERE id=%s""", (row.get("id"),))
+            r = cur.fetchone() or {}
+            return {"jira": jira, "desc_len": r.get("d", 0), "design_len": r.get("g", 0),
+                    "desc_src": r.get("desc_src")}
+    finally:
+        conn.close()
+
+
 def tool_start(jira: str, title: str, author: str, scope_items: list,
                customer: str = None, version: str = None, services: list = None,
                category: str = None, owner: str = None,
@@ -320,6 +357,8 @@ def build():
             "③ qa_finish 收尾落库。"
             "判定非 PASS 必须给 fail_reason + fail_owner（our_code/our_input/our_data/env/vendor）。"
             "expected 必须按需求文档独立推导，不能抄代码行为。"
+            "另外：qa_start 不收需求描述和设计摘要，要补这两段单独调 "
+            "qa_brief(jira, desc_md, design_md, desc_src)——看板「需求与设计」双栏显示的就是它们。"
         ),
     )
 
@@ -339,6 +378,22 @@ def build():
     ):
         return tool_start(jira, title, author, scope_items, customer, version, services,
                           category, None, env, code_version, run_title)
+
+    @srv.tool(
+        name="qa_brief",
+        description="补需求描述与设计摘要（markdown）。从 SD 文档提炼后送进来，看板「需求与设计」双栏显示的就是这两段。"
+                    "qa_start 不接收这两段，必须单独调本工具（可在开轮前后任何时候调）。",
+    )
+    def _brief(
+        jira: Annotated[str, Field(description="需求号，如 HIAIP-8340")],
+        desc_md: Annotated[Optional[str], Field(
+            default=None, description="需求描述（markdown），从 SD 的「需求描述」章节提炼：背景、要做什么、验收点")] = None,
+        design_md: Annotated[Optional[str], Field(
+            default=None, description="设计摘要（markdown），从 SD 的「实现方案」章节提炼：改了哪几个类/表、关键逻辑")] = None,
+        desc_src: Annotated[Optional[str], Field(
+            default=None, description="来源标注，如 SD 20261201_HIAIP-8340_南非离线盘点.md")] = None,
+    ):
+        return tool_brief(jira, desc_md, design_md, desc_src)
 
     @srv.tool(name="qa_case", description="记一条用例及其本次执行结果。同一 case_key 多次调用会追加为多次执行（如缓存 miss/hit 各一次）。非 PASS 必须给 fail_reason 和 fail_owner。")
     def _case(
