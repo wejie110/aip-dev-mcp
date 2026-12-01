@@ -1,0 +1,264 @@
+{
+  "requirement": {
+    "jira_no": "HIAIP-8287",
+    "related_jira": [],
+    "title": "天福-新屏幕广告配置",
+    "customer": "天福",
+    "category": "主数据",
+    "version": "4.3.1",
+    "requester": "天福业务",
+    "owner": "刘伟杰",
+    "team": ["陈晓东"],
+    "services": ["aip-sale"],
+    "sd_doc_path": "D:\\histoneGitFiles\\aip-doc\\sd\\4.3.1\\SD20261120_HIAIP-8287_天福-新屏幕广告配置.md",
+    "sd_doc_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "accept_basis": "SD 合文档为唯一权威；原需求 md 仅作参考",
+    "desc_src": "SD20261120_HIAIP-8287 §需求描述 / §实现思路·方案",
+    "desc_md": "屏幕广告（POS 屏广告）配置目前只能按「组织范围」决定适用门店，天福要求进一步支持按行政区域过滤。\n\n1. 广告管理界面（`AIP_SCREEN_AD`）增加行政区域字段，支持录入多个区域并落库保存。\n2. 生成 POS 接口数据时，如果行政区域不为空，需要增加行政区域作为过滤条件。\n3. 新增门店时，如果门店不属于这个行政区域，则不产生接口数据。\n\n> 需求原文写「基于 `shop.area_code` 判断」，设计改为取 `sys_org.area_code`。",
+    "design_md": "**落库**：`aip4_sale.pos_screen_ad` 增可空列 `area_scope varchar(500)`，多区域英文逗号分隔；空值＝不限制区域，兼容存量。\n\n**归一化收敛一处**：新增 `ScreenAdAreaScopeHelper`，统一处理换行/中文逗号/空格/去重；空白统一为空串而非 NULL。\n\n**生成时过滤**：`genComData` 算出组织范围门店集后，若 `area_scope` 非空，与 `sys_org.area_code` 命中集合求交集（一次 in 查询），再生成媒体行与字幕行。\n\n**新增门店**：`dealNewOrg` 命中组织后再判 `area_code` 是否在 `area_scope` 内，不在则跳过并打日志。\n\n| 项 | 内容 |\n|---|---|\n| 服务 | aip-sale ＋ 前端 vue-aip4.2.1 |\n| 接口 | `/screen-ad/*` 共 6 个，路径与方法名不变，仅出入参加 `areaScope` |\n| 库表 | `pos_screen_ad` 加列；`pos_screen_ad_io` 结构不变；`sys_org` 只读 |\n| 兼容 | 存量 `area_scope` 为 NULL，行为与改造前完全一致 |",
+    "status": "reviewing"
+  },
+  "scope_items": [
+    {
+      "item_type": "api",
+      "item_code": "sale.posScreenAdIoAccount",
+      "item_name": "屏幕广告接口数据记账生成",
+      "service": "aip-sale",
+      "entry": "PosScreenAdIoController.account",
+      "impl_class": "com.histonetec.aip.sale.service.impl.PosScreenAdIoServiceImpl",
+      "db_tables": "aip4_sale.pos_screen_ad_io,aip4_sale.pos_screen_ad,aip4_sale.sys_org",
+      "doc_section": "§模块设计/接口一/内部逻辑变化",
+      "in_scope": 1,
+      "skip_reason": null
+    },
+    {
+      "item_type": "feature",
+      "item_code": "ITEM_SYS_ORG_INFO",
+      "item_name": "新增门店自动补接口数据",
+      "service": "aip-sale",
+      "entry": "PosScreenAdIoServiceImpl.onShopAdd",
+      "db_tables": "aip4_sale.pos_screen_ad_io",
+      "doc_section": "§模块设计/内部逻辑变化",
+      "in_scope": 1,
+      "skip_reason": null
+    },
+    {
+      "item_type": "page",
+      "item_code": "pos/ScreenAd.vue",
+      "item_name": "屏幕广告配置页（列表/详情/保存/清空）",
+      "service": "vue-aip4.2.1",
+      "entry": "src/views/pos/ScreenAd.vue",
+      "doc_section": "§模块设计/管理端页面",
+      "in_scope": 0,
+      "skip_reason": "前端本轮未发布，需前端部署后单独验"
+    }
+  ],
+  "run": {
+    "run_no": "8287-R1-20261120",
+    "run_type": "mixed",
+    "round_no": 1,
+    "title": "第1轮·编码完成后首轮走查+接口测试",
+    "env": "网关 10.18.8.195:9999 / 库 10.18.8.195:3306 / 门店 66666",
+    "code_version": "release/4.3.1@a1b2c3d",
+    "operator": "Hermes",
+    "reviewer": "陈晓东",
+    "started_at": "2026-11-20 09:30:00",
+    "finished_at": "2026-11-20 14:10:00",
+    "verdict": "FAIL",
+    "summary_md": "记账接口区域过滤与 SD §方案 不一致，1 条用例失败；前端未发布 1 条阻塞；其余 12 条通过。"
+  },
+  "findings": [
+    {
+      "finding_no": "F1",
+      "finding_type": "defect",
+      "severity": "major",
+      "title": "area_scope 为空时多加了区域过滤，门店缺行",
+      "location": "PosScreenAdIoServiceImpl.java:178",
+      "basis": "SD §方案 第 64-70 行：area_scope 为空表示不限制区域",
+      "expectation": "area_scope 为空 → 全部有效门店生成接口行",
+      "actual": "实测只为 area_code 非空的门店生成，其余门店无行",
+      "impact": "首轮影响：天福存量配置记账后门店缺行",
+      "suggestion": "空值分支改为不过滤 area_code",
+      "status": "open",
+      "evidence": [
+        {
+          "kind": "sql",
+          "title": "pos_screen_ad_io 记账后行数",
+          "file": "evidence/E-SQL-01-pos_screen_ad_io.txt",
+          "content": "SELECT COUNT(*) AS rows_cnt FROM aip4_sale.pos_screen_ad_io WHERE ad_id = 90001;\n-- 实测 rows_cnt=3；期望 12（全量有效门店）"
+        }
+      ]
+    },
+    {
+      "finding_no": "F2",
+      "finding_type": "non_blocking",
+      "severity": "minor",
+      "title": "区域编码未做 trim，前后空格导致不命中",
+      "location": "PosScreenAdServiceImpl.java:96",
+      "basis": "SD §边界值与交互：录入含空格应归一",
+      "expectation": "保存时去空格并去重",
+      "actual": "实测落库保留了首尾空格",
+      "impact": "手输区域编码易不命中",
+      "suggestion": "保存前 trim + 去重",
+      "status": "open",
+      "evidence": []
+    }
+  ],
+  "cases": [
+    {
+      "case_key": "C01",
+      "scope_code": "sale.posScreenAdIoAccount",
+      "title": "存量配置 area_scope 为空，记账",
+      "category": "normal",
+      "priority": "P0",
+      "precondition": "pos_screen_ad 中存在 area_scope 为 NULL 的生效配置",
+      "input_template": { "orgScopeType": "1" },
+      "expected": "接口行与改造前逐行一致（先导出改造前基线比对）",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试重点关注项 #1",
+      "tags": ["回归基线"],
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "FAIL",
+          "cost_ms": 412,
+          "input_json": { "orgScopeType": "1" },
+          "expected_snapshot": "genCount = 12（全量有效门店），行内容与改造前基线逐行一致",
+          "actual_json": { "code": 1, "msg": "success", "data": { "genCount": 3 } },
+          "assertion": "genCount 期望 12，实际 3；缺席门店 area_code 均为空",
+          "fail_reason": "空值分支多加了 area_code 过滤",
+          "fail_owner": "our_code",
+          "evidence": [
+            {
+              "kind": "log",
+              "title": "记账日志（areaScope=[], filterByArea=TRUE）",
+              "file": "evidence/E-LOG-01-account-R1.log",
+              "content": "2026-11-20 10:42:11.681 INFO  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdIoServiceImpl - areaScope=[], filterByArea=TRUE\n2026-11-20 10:42:11.902 INFO  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdIoServiceImpl - matched shops=3, genRows=3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "case_key": "C02",
+      "scope_code": "sale.posScreenAdIoAccount",
+      "title": "配置多个区域编码记账",
+      "category": "normal",
+      "priority": "P0",
+      "precondition": "pos_screen_ad.area_scope = 'A01,B02'",
+      "input_template": { "orgScopeType": "1" },
+      "expected": "仅命中区域的门店产生接口行；区域外旧行置 com_udp_type=2",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试重点关注项 #2",
+      "tags": ["区域过滤"],
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 388,
+          "input_json": { "orgScopeType": "1" },
+          "expected_snapshot": "命中 5 家生成，7 家置删除标记",
+          "actual_json": { "code": 1, "data": { "genCount": 5, "delCount": 7 } },
+          "assertion": "genCount=5、delCount=7，与库内核对一致",
+          "fail_reason": null,
+          "fail_owner": null,
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "case_key": "C05",
+      "scope_code": "sale.posScreenAdIoAccount",
+      "title": "已配置区域后清空区域并保存",
+      "category": "boundary",
+      "priority": "P0",
+      "precondition": "配置已存在 area_scope='A01,B02'，本次传空串",
+      "input_template": { "areaScope": "" },
+      "expected": "落库为空串（不是旧值残留）；记账后恢复全量生成",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试重点关注项 #5",
+      "tags": ["空值", "回退"],
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "PASS",
+          "cost_ms": 301,
+          "input_json": { "areaScope": "" },
+          "expected_snapshot": "area_scope='' 且 genCount=12",
+          "actual_json": { "code": 1, "data": { "genCount": 12 } },
+          "assertion": "库内 area_scope=''，记账 genCount=12",
+          "fail_reason": null,
+          "fail_owner": null,
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "case_key": "C14",
+      "scope_code": "pos/ScreenAd.vue",
+      "title": "配置页列表/详情/保存/清空回显",
+      "category": "normal",
+      "priority": "P0",
+      "precondition": "前端已部署",
+      "input_template": null,
+      "expected": "保存后详情回显一致，清空后为空",
+      "source": "sd_test_item",
+      "sd_ref": "SD §测试重点关注项 #1-#4（前端）",
+      "tags": ["前端"],
+      "runs": [
+        {
+          "seq": 1,
+          "verdict": "BLOCKED",
+          "cost_ms": null,
+          "input_json": null,
+          "expected_snapshot": "保存/回显/清空三条交互正常",
+          "actual_json": null,
+          "assertion": "前端未发布，无法验证",
+          "fail_reason": "前端本轮未部署",
+          "fail_owner": "env",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "env_db": "aip4_sale",
+      "table_name": "pos_screen_ad",
+      "shard_no": null,
+      "data_key": "66666",
+      "prefix": "TEST8287",
+      "row_count": 3,
+      "keyword": "area_scope NULL / 多区域 / 非法编码 三态",
+      "cleaned": 0
+    },
+    {
+      "env_db": "aip4_sale",
+      "table_name": "sys_org",
+      "shard_no": null,
+      "data_key": "66666,66667",
+      "prefix": null,
+      "row_count": 2,
+      "keyword": "area_code 有值 / 为空",
+      "cleaned": 0
+    }
+  ],
+  "notes": [
+    {
+      "owner_type": "requirement",
+      "owner_ref": null,
+      "author": "刘伟杰",
+      "category": "decision",
+      "content": "F3 文档缺「清空区域后恢复全量生成」的口径，记入 SD 待办，不影响本期放行。",
+      "created_at": "2026-11-24 11:48:00"
+    },
+    {
+      "owner_type": "finding",
+      "owner_ref": "F4",
+      "author": "陈晓东",
+      "category": "decision",
+      "content": "F4 两条口径冲突按「忽略非法编码并记 warn」定，开发不用改代码；SD 方案章节我这边补一句。",
+      "created_at": "2026-11-21 10:12:00"
+    }
+  ]
+}

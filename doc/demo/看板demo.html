@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%239e3b2d'/%3E%3Ccircle cx='15.3' cy='14.5' r='7.7' fill='none' stroke='%23fff' stroke-width='3.5'/%3E%3Cline x1='18.1' y1='17.9' x2='25.6' y2='26' stroke='%23fff' stroke-width='3.5' stroke-linecap='butt'/%3E%3C/svg%3E">
+
+<title>HIAIP 走查与测试登记平台 · Demo</title>
+<style>
+  :root{
+    --bg:#f6f5f2; --panel:#fff; --ink:#1b1b19; --ink2:#5f5e59; --ink3:#8d8c85;
+    --line:#e5e3dd; --line2:#efeee9;
+    --accent:#9e3b2d; --accent-soft:#f5e9e6;
+    --pass:#2c7a5b; --pass-soft:#e6f2ec;
+    --fail:#a83a2c; --fail-soft:#f8e7e4;
+    --block:#96701a; --block-soft:#f7f0dd;
+    --neutral:#6b6a64; --neutral-soft:#eeede9;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,"Roboto Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:14px/1.55 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* ---------- topbar ---------- */
+  .topbar{
+    height:52px; display:flex; align-items:center; gap:14px;
+    padding:0 20px; background:#1b1b19; color:#f3f2ee; position:sticky; top:0; z-index:20;
+  }
+  .topbar .mark{
+    width:22px;height:22px;border-radius:5px;background:var(--accent);
+    display:grid;place-items:center;font:700 12px/1 var(--mono);color:#fff;flex:0 0 auto;
+  }
+  .brand{font-weight:600; letter-spacing:.2px; white-space:nowrap}
+  .brand small{font-weight:400;color:#a8a7a0;margin-left:10px;font-size:12px}
+  @media (max-width:1180px){ .brand small{display:none} }
+  .tag-demo{
+    font:600 10px/1 var(--mono); padding:4px 6px; border-radius:4px;
+    background:#3a3934; color:#d9d7cf; letter-spacing:.6px;
+    white-space:nowrap; flex:0 0 auto;
+  }
+  .topbar .spacer{flex:1}
+  .topbar .conn{
+    font:400 11px/1.4 var(--mono); color:#a8a7a0; text-align:right; white-space:nowrap;
+  }
+  .topbar .conn b{color:#d9d7cf;font-weight:500}
+  /* ---------- layout ---------- */
+  .layout{display:flex; height:calc(100vh - 52px); align-items:stretch}
+  /* ---------- sidebar ---------- */
+  .sidebar{
+    width:308px; flex:0 0 308px; border-right:1px solid var(--line);
+    background:var(--panel); display:flex; flex-direction:column; overflow:hidden;
+  }
+  .kpis{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line2); border-bottom:1px solid var(--line)}
+  .kpi{background:var(--panel); padding:11px 14px}
+  .kpi .n{font:600 19px/1.1 var(--mono); letter-spacing:-.4px}
+  .kpi .l{font-size:11px; color:var(--ink3); margin-top:3px}
+  .side-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:13px 14px 8px; font-size:11px; letter-spacing:1.2px; color:var(--ink3); text-transform:uppercase;
+  }
+  .side-head button{
+    border:1px solid var(--line); background:#fff; color:var(--ink2); border-radius:5px;
+    font:500 11px/1 inherit; padding:5px 8px; cursor:pointer;
+  }
+  .side-head button:hover{border-color:#cfccc4; color:var(--ink)}
+  .nav{overflow-y:auto; flex:1; padding:2px 8px 18px}
+  .nav-item{
+    padding:9px 10px; border-radius:6px; cursor:pointer; border:1px solid transparent; margin-bottom:2px;
+  }
+  .nav-item:hover{background:#faf9f6}
+  .nav-item.on{background:var(--accent-soft); border-color:#ecd9d4}
+  .nav-item .row1{display:flex;align-items:center;gap:7px}
+  .nav-item .jira{font:600 12px/1 var(--mono); color:var(--ink2)}
+  .nav-item.on .jira{color:var(--accent)}
+  .nav-item .ttl{font-size:12.5px;font-weight:500;margin-top:5px;line-height:1.35;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .nav-item .row3{display:flex;align-items:center;gap:6px;margin-top:6px;font:400 10.5px/1 var(--mono);color:var(--ink3)}
+  .dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+  .dv-PASS,.dv-pass{background:var(--pass)} .dv-FAIL{background:var(--fail)}
+  .dv-MIXED,.dv-BLOCKED{background:var(--block)} .dv-NOT_RUN{background:#b8b7b0}
+  /* ---------- badges ---------- */
+  .b{
+    display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border-radius:4px;
+    font:600 10.5px/1.5 var(--mono); letter-spacing:.2px; white-space:nowrap;
+  }
+  .b-pass{background:var(--pass-soft);color:var(--pass)}
+  .b-fail{background:var(--fail-soft);color:var(--fail)}
+  .b-block{background:var(--block-soft);color:var(--block)}
+  .b-skip,.b-notrun{background:var(--neutral-soft);color:var(--neutral)}
+  .b-soft{background:var(--neutral-soft);color:var(--ink2);font-weight:500}
+  .b-accent{background:var(--accent-soft);color:var(--accent)}
+  /* ---------- global search ---------- */
+  .search{position:relative;flex:0 1 430px;margin:0 4px}
+  .search input{
+    width:100%;height:30px;border-radius:6px;border:1px solid #3a3934;background:#232320;
+    color:#f3f2ee;padding:0 10px 0 29px;font:400 12.5px/1 inherit;outline:none;
+  }
+  .search input::placeholder{color:#8b8a83}
+  .search input:focus{border-color:#615f56;background:#282824}
+  .search .ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#8b8a83;font-size:12px;pointer-events:none}
+  .sres{
+    position:absolute;top:37px;left:0;right:0;background:#fff;color:var(--ink);
+    border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.2);
+    max-height:64vh;overflow:auto;z-index:40;display:none;
+  }
+  .sres.on{display:block}
+  .sres .grp{
+    padding:8px 12px 5px;font:600 10px/1 var(--mono);letter-spacing:1.2px;color:var(--ink3);
+    text-transform:uppercase;background:#fbfaf8;border-bottom:1px solid var(--line2);
+    position:sticky;top:0;
+  }
+  .sres .hit{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line2)}
+  .sres .hit:hover,.sres .hit.cur{background:var(--accent-soft)}
+  .sres .hit .t{font-size:12.8px;font-weight:550}
+  .sres .hit .s{font:400 10.5px/1.55 var(--mono);color:var(--ink3);margin-top:3px}
+  .sres .hit mark{background:transparent;color:var(--accent);font-weight:700}
+  .sres .none{padding:20px;text-align:center;color:var(--ink3);font-size:12.5px}
+  /* ---------- people ---------- */
+  .who{display:inline-flex;align-items:center;gap:5px}
+  .av{
+    width:17px;height:17px;border-radius:50%;background:#e8e5dd;color:#5f5e59;
+    display:inline-grid;place-items:center;font:700 9px/1 var(--mono);flex:0 0 auto;
+  }
+  .av.a1{background:#e9ded9;color:#8a4436}
+  .av.a2{background:#dde7e1;color:#2f6f53}
+  .av.a3{background:#e2e0ec;color:#4b4a72}
+  .av.a4{background:#e5e7ee;color:#3f5570}
+  /* ---------- notes ---------- */
+  .notes{display:grid;gap:9px}
+  .note{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:11px 13px}
+  .note.discuss{border-left:3px solid var(--line)}
+  .note.decision{border-left:3px solid var(--pass)}
+  .note.risk{border-left:3px solid var(--block)}
+  .note .n1{display:flex;align-items:center;gap:7px;font-size:12px}
+  .note .n1 .au{font-weight:600}
+  .note .n1 .cat{font:600 9.5px/1 var(--mono);letter-spacing:.6px;padding:3px 5px;border-radius:3px;background:var(--neutral-soft);color:var(--ink2)}
+  .note .n1 .tm{margin-left:auto;font:400 10.5px/1 var(--mono);color:var(--ink3)}
+  .note .body{margin-top:8px;font-size:12.8px;line-height:1.68;color:var(--ink)}
+  /* ---------- markdown ---------- */
+  .md{font-size:13px;line-height:1.78;color:var(--ink)}
+  .md h3,.md h4{margin:15px 0 7px;font-size:13.2px;font-weight:650;letter-spacing:-.1px}
+  .md h3:first-child,.md h4:first-child{margin-top:0}
+  .md p{margin:0 0 9px}
+  .md ul,.md ol{margin:0 0 9px;padding-left:19px}
+  .md li{margin:3px 0}
+  .md code{font:500 11.5px/1.5 var(--mono);background:#f2f1ec;padding:1px 4px;border-radius:3px;word-break:break-word}
+  .md b{font-weight:650}
+  .md blockquote{margin:9px 0;padding:8px 12px;border-left:3px solid #dedbd3;background:#fbfaf8;color:var(--ink2);font-size:12.5px}
+  .md blockquote p:last-child{margin-bottom:0}
+  .md table{border-collapse:collapse;width:100%;margin:10px 0;font-size:12.2px}
+  .md th{background:#fbfaf8;border:1px solid var(--line);padding:6px 9px;text-align:left;font-size:11px;color:var(--ink3);font-weight:600}
+  .md td{border:1px solid var(--line);padding:6px 9px;vertical-align:top}
+  .brief-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media (max-width:1180px){ .brief-grid{grid-template-columns:1fr} }
+  .panel{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:15px 17px}
+  .panel-h{display:flex;align-items:center;gap:9px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
+  .panel-h .t{font-size:13px;font-weight:650}
+  .panel-h .src{margin-left:auto;font:400 10.5px/1 var(--mono);color:var(--ink3);text-align:right}
+  /* ---------- main ---------- */
+  main{flex:1; overflow-y:auto; padding:22px 26px 60px; min-width:0}
+  .req-head{display:flex; align-items:flex-start; gap:14px; flex-wrap:wrap}
+  .req-head h1{font-size:19px; line-height:1.3; margin:0; font-weight:600; letter-spacing:-.2px}
+  .req-head .jira{font:600 12px/1 var(--mono); color:var(--accent); background:var(--accent-soft);
+    padding:4px 7px; border-radius:4px; margin-top:2px}
+  .meta{display:flex; gap:18px; flex-wrap:wrap; margin:14px 0 0; font-size:12.5px; color:var(--ink2)}
+  .meta div span{color:var(--ink3); margin-right:5px; font-size:11.5px}
+  .meta code{
+    font:500 11.5px/1 var(--mono); background:#f2f1ec; padding:2px 5px; border-radius:3px;
+    display:inline-block; max-width:360px; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; vertical-align:bottom;
+  }
+  /* verdict banner */
+  .verdict-banner{
+    margin-top:18px; border:1px solid var(--line); border-left:3px solid var(--pass);
+    background:var(--panel); border-radius:7px; padding:13px 15px;
+  }
+  .verdict-banner.warn{border-left-color:var(--block)}
+  .verdict-banner.bad{border-left-color:var(--fail)}
+  .verdict-banner .vh{display:flex;align-items:center;gap:9px;font-weight:600;font-size:13px;flex-wrap:wrap}
+  .verdict-banner p{margin:7px 0 0; color:var(--ink2); font-size:12.8px; line-height:1.62}
+  /* run cards */
+  .runs{display:grid; grid-template-columns:repeat(auto-fit,minmax(268px,1fr)); gap:10px; margin-top:16px}
+  .run-card{border:1px solid var(--line); background:var(--panel); border-radius:7px; padding:12px 13px;
+    display:flex; flex-direction:column}
+  .run-card .rc1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .run-card .rn{font:600 11.5px/1 var(--mono); color:var(--ink2)}
+  .run-card .rt{font-size:12.8px; font-weight:550; margin:8px 0 4px}
+  .run-card .rm{font:400 11px/1.6 var(--mono); color:var(--ink3); flex:1}
+  .bar{display:flex; height:5px; border-radius:3px; overflow:hidden; margin-top:10px; background:#eee}
+  .bar i{display:block; height:100%}
+  .bar .bp{background:var(--pass)} .bar .bf{background:var(--fail)}
+  .bar .bb{background:var(--block)} .bar .bs{background:#c9c8c1}
+  .cntline{display:flex;gap:11px;margin-top:7px;font:500 10.5px/1 var(--mono);color:var(--ink3)}
+  .cntline b{font-weight:600}
+  /* tabs */
+  .tabs{display:flex; gap:2px; margin:24px 0 0; border-bottom:1px solid var(--line)}
+  .tab{
+    border:0; background:transparent; padding:9px 12px 10px; cursor:pointer; color:var(--ink3);
+    font:500 12.8px/1 inherit; border-bottom:2px solid transparent; margin-bottom:-1px;
+  }
+  .tab:hover{color:var(--ink)}
+  .tab.on{color:var(--ink); border-bottom-color:var(--accent); font-weight:600}
+  .tab .c{font:500 10.5px/1 var(--mono); color:var(--ink3); margin-left:5px}
+  .pane{padding-top:16px}
+  /* table */
+  .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:7px; background:var(--panel)}
+  table{border-collapse:collapse; width:100%; font-size:12.8px}
+  th{
+    text-align:left; font-weight:600; font-size:11px; letter-spacing:.4px; color:var(--ink3);
+    text-transform:uppercase; padding:9px 12px; border-bottom:1px solid var(--line);
+    background:#fbfaf8; white-space:nowrap;
+  }
+  td{padding:10px 12px; border-bottom:1px solid var(--line2); vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#fcfbf9}
+  td.mono,th.mono{font-family:var(--mono);font-size:11.5px}
+  td.nw{white-space:nowrap}
+  .muted{color:var(--ink3)}
+  .clip{max-width:420px}
+  .f-no{font:600 11.5px/1 var(--mono); color:var(--ink2)}
+  .sev-blocker{color:var(--fail);font-weight:600}
+  .sev-major{color:#b4552e;font-weight:600}
+  .sev-minor{color:var(--ink2)}
+  .sev-info{color:var(--ink3)}
+  .clickable{cursor:pointer}
+  .detail-row td{background:#fbfaf7; padding:0; border-bottom:1px solid var(--line)}
+  .detail-box{padding:12px 14px 14px; display:grid; gap:9px}
+  .kv{display:grid; grid-template-columns:88px 1fr; gap:6px 12px; font-size:12.4px}
+  .kv .k{color:var(--ink3); font-size:11.5px; padding-top:1px}
+  .kv .v{color:var(--ink); line-height:1.6}
+  pre.code{
+    margin:0; padding:10px 12px; background:#1d1d1b; color:#e8e6df; border-radius:6px;
+    font:400 11.5px/1.65 var(--mono); overflow-x:auto; white-space:pre-wrap; word-break:break-word;
+  }
+  .ev-list{display:grid; gap:8px}
+  .ev{border:1px solid var(--line); border-radius:6px; background:var(--panel); overflow:hidden}
+  .ev-h{display:flex;align-items:center;gap:9px;padding:9px 12px;background:#fbfaf8;border-bottom:1px solid var(--line2)}
+  .ev-h .kind{font:600 10px/1 var(--mono); padding:3px 5px; border-radius:3px; background:#eceae4; color:var(--ink2)}
+  .ev-h .t{font-size:12.5px;font-weight:550}
+  .ev-h .f{margin-left:auto; font:400 10.5px/1 var(--mono); color:var(--ink3)}
+  .ev pre.code{border-radius:0; max-height:210px; overflow:auto}
+  /* scope */
+  .scope-grid{display:grid;gap:9px}
+  .scope{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:11px 13px}
+  .scope.out{background:#fbfaf7; border-style:dashed}
+  .scope .s1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .scope .code{font:600 11.5px/1 var(--mono); color:var(--ink)}
+  .scope .name{font-size:12.8px;font-weight:550}
+  .scope .s2{margin-top:7px;font:400 11px/1.7 var(--mono);color:var(--ink3);word-break:break-all}
+  /* compare */
+  .diff-table td.chg{color:var(--ink2)}
+  .chg-up{color:var(--pass);font-weight:600}
+  .chg-down{color:var(--fail);font-weight:600}
+  /* section title */
+  .st{display:flex;align-items:baseline;gap:10px;margin:0 0 11px}
+  .st h2{font-size:14px;margin:0;font-weight:600;letter-spacing:-.1px}
+  .st .sub{font-size:11.5px;color:var(--ink3)}
+  .st .spacer{flex:1}
+  .legend{display:flex;gap:12px;font:400 11px/1 var(--mono);color:var(--ink3);flex-wrap:wrap}
+  .legend i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px}
+  /* library */
+  .lib-grid{display:grid;gap:14px}
+  .rate-cell{display:flex;align-items:center;gap:8px;min-width:132px}
+  .rate-track{flex:1;height:5px;background:#eee;border-radius:3px;overflow:hidden}
+  .rate-track i{display:block;height:100%;background:var(--pass)}
+  .rate-cell span{font:600 11px/1 var(--mono);color:var(--ink2);min-width:38px;text-align:right}
+  .empty{padding:34px;text-align:center;color:var(--ink3);font-size:13px}
+  .foot-note{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);line-height:1.8}
+  .foot-note code{font-family:var(--mono);background:#f2f1ec;padding:1px 4px;border-radius:3px;font-size:11px}
+  @media (max-width:900px){
+    .sidebar{display:none}
+    main{padding:16px}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="mark">Q</div>
+  <div class="brand">HIAIP 走查与测试登记平台 <small>走查登记 · 用例矩阵 · 轮次对比</small></div>
+  <span class="tag-demo">DEMO · 静态样例</span>
+  <div class="search">
+    <span class="ico">⌕</span>
+    <input id="q" placeholder="搜 JIRA 号 / 需求名 / 用例 / 走查发现   按 / 聚焦" autocomplete="off" spellcheck="false">
+    <div class="sres" id="sres"></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="conn">真源库 <b>10.18.8.157 / aip_qa</b> · MySQL 8.0.46</div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="kpis" id="kpis"></div>
+    <div class="side-head">
+      <span>需求登记</span>
+      <button id="btn-lib">用例库</button>
+    </div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script>
+/* ============================================================
+   样例数据：取自最近实际需求（HIAIP-8287 / 8303 / 8247-8248-8249）
+   结构即 qa_* 八表 + run.json 契约；数值为演示用。
+   ============================================================ */
+const DATA = {
+  requirements: [
+    {
+      jira: "HIAIP-8287", related: [],
+      title: "天福-新屏幕广告配置",
+      customer: "天福", category: "主数据", version: "4.3.1",
+      services: ["aip-sale"],
+      owner: "刘伟杰", team: ["陈晓东"],
+      status: "accepted", statusText: "已验收", finalVerdict: "pass",
+      sd: "SD20261120_HIAIP-8287_天福-新屏幕广告配置.md",
+      basis: "SD 合文档为唯一权威；原需求 md 仅作参考",
+      descSrc: "SD20261120_HIAIP-8287 §需求描述 / §实现思路·方案",
+      sdChanged: false,
+      desc: [
+        "屏幕广告（POS 屏广告）配置目前只能按「组织范围」决定适用门店，天福要求进一步支持按行政区域过滤。",
+        "",
+        "1. 广告管理界面（`AIP_SCREEN_AD`）增加行政区域字段，支持录入多个区域并落库保存。",
+        "2. 生成 POS 接口数据时，如果行政区域不为空，需要增加行政区域作为过滤条件。",
+        "3. 新增门店时，如果门店不属于这个行政区域，则不产生接口数据。",
+        "",
+        "> 需求原文写「基于 `shop.area_code` 判断」，设计改为取 `sys_org.area_code`，理由见设计方案末条。"
+      ].join("\n"),
+      design: [
+        "**落库**：`aip4_sale.pos_screen_ad` 增可空列 `area_scope varchar(500)`，多个区域英文逗号分隔；空值＝不限制区域，兼容存量配置。",
+        "",
+        "**归一化收敛一处**：新增 `ScreenAdAreaScopeHelper`，统一处理换行 / 中文逗号 / 空格 / 去重；空白统一为空串而非 NULL。",
+        "",
+        "**生成时过滤**：`genComData` 算出组织范围门店集后，若 `area_scope` 非空，与 `sys_org.area_code` 命中集合求交集（一次 in 查询，不逐门店查），再生成媒体行与字幕行。",
+        "",
+        "**新增门店**：`dealNewOrg` 命中组织后再判 `area_code` 是否在 `area_scope` 内，不在则跳过并打日志；顺带修掉「组织范围无交集时取首元素抛 IndexOutOfBounds」的空列表保护。",
+        "",
+        "**页面**：列表加「区域范围」列，详情表单在组织范围前加可换行 textarea；只显示、不新增查询条件。",
+        "",
+        "**区域取值口径**：需求原文写 `shop.area_code`，实现改 `sys_org.area_code` —— `Shop` 实体无该字段、门店订阅时值必然丢；而屏幕广告门店集本就由 `sys_org` 算出，同表同源。",
+        "",
+        "| 项 | 内容 |",
+        "|---|---|",
+        "| 服务 | aip-sale ＋ 前端 vue-aip4.2.1 |",
+        "| 接口 | `/screen-ad/*` 共 6 个，路径与方法名不变，仅出入参加 `areaScope` |",
+        "| 库表 | `pos_screen_ad` 加列；`pos_screen_ad_io` 结构不变；`sys_org` 只读 |",
+        "| 兼容 | 存量 `area_scope` 为 NULL，行为与改造前完全一致 |"
+      ].join("\n"),
+      verdictNote: "两轮走查 + 接口测试完成：R1 发现 1 处区域过滤缺陷（已修复）与 1 条前端阻塞，R2 全量回归 13/14 通过、1 条仍阻塞。前端页面未发布，遗留为发布后单独验。",
+      runs: [
+        { runNo:"8287-R1-20261120", round:1, type:"mixed", title:"第1轮·编码完成后首轮走查+接口测试",
+          env:"网关 10.18.8.195:9999 / 门店 66666", code:"release/4.3.1@a1b2c3d", operator:"Hermes", reviewer:"陈晓东",
+          started:"2026-11-20 09:30", finished:"2026-11-20 14:10", verdict:"FAIL",
+          cnt:{pass:10,fail:2,blocked:1,skip:0,notRun:1},
+          summary:"记账接口区域过滤与 SD §方案 不一致，1 条用例失败；前端未发布 1 条阻塞。" },
+        { runNo:"8287-R2-20261124", round:2, type:"mixed", title:"第2轮·修复后复测",
+          env:"网关 10.18.8.195:9999 / 门店 66666", code:"release/4.3.1@f7c81ab", operator:"Hermes", reviewer:"陈晓东",
+          started:"2026-11-24 09:10", finished:"2026-11-24 11:40", verdict:"PASS",
+          cnt:{pass:13,fail:0,blocked:1,skip:0,notRun:0},
+          summary:"缺陷 F1 已修复并回归；区域多配置叠加、清空区域两条补充用例通过。前端仍阻塞。" }
+      ],
+      scope: [
+        { type:"api", code:"sale.posScreenAdIoAccount", name:"屏幕广告接口数据记账生成", service:"aip-sale",
+          entry:"PosScreenAdIoController.account", tables:"aip4_sale.pos_screen_ad_io / pos_screen_ad / sys_org", inScope:true },
+        { type:"feature", code:"ITEM_SYS_ORG_INFO", name:"新增门店自动补接口数据", service:"aip-sale",
+          entry:"PosScreenAdIoServiceImpl.onShopAdd", tables:"pos_screen_ad_io", inScope:true },
+        { type:"feature", code:"ORG_NODE_FLUSH", name:"组织节点刷新补数据", service:"aip-sale", inScope:true },
+        { type:"api", code:"sale.posScreenAdQuery", name:"屏幕广告配置查询", service:"aip-sale", inScope:true },
+        { type:"page", code:"pos/ScreenAd.vue", name:"屏幕广告配置页（列表/详情/保存）", inScope:false,
+          skip:"前端本轮未发布，需前端部署后单独验" }
+      ],
+      findings: [
+        { no:"F1", type:"defect", sev:"major", title:"area_scope 为空时多加了区域过滤，门店缺行",
+          loc:"PosScreenAdIoServiceImpl.java:178", status:"fixed", statusText:"已修复(R2)",
+          basis:"SD §方案 第 64–70 行：area_scope 为空表示不限制区域",
+          expect:"区域为空 → 全部有效门店生成接口行", actual:"实测只给 area_code 非空的门店生成，其余门店无行",
+          impact:"首轮影响：天福存量配置记账后门店缺行（R2 已修复）", suggest:"空值分支改为不过滤 area_code" },
+        { no:"F2", type:"non_blocking", sev:"minor", title:"区域编码未做 trim，前后空格导致不命中",
+          loc:"PosScreenAdServiceImpl.java:96", status:"fixed", statusText:"已修复(R2)",
+          basis:"SD §边界值与交互：录入含空格应归一",
+          expect:"保存时去空格并去重", actual:"R1 实测落库保留了首尾空格", impact:"首轮影响：手输区域编码易不命中（R2 已修复）",
+          suggest:"保存前 trim + 去重" },
+        { no:"F3", type:"doc_outdated", sev:"info", title:"SD 未写「清空区域后为全量生成」的回退口径",
+          loc:"SD20261120 §边界值与交互", status:"open", statusText:"待补文档",
+          basis:"SD §测试重点关注项 #5 已描述该行为，但方案章节未写",
+          expect:"方案章节应显式说明清空后的行为", actual:"文档缺失该口径", impact:"后续维护者需靠代码推断", suggest:"补一句到 §方案" },
+        { no:"F4", type:"doc_conflict", sev:"minor", title:"非法区域编码的处置：方案写报错、边界写忽略",
+          loc:"SD20261120 §方案 / §边界值与交互", status:"accepted_asis", statusText:"按忽略处理",
+          basis:"两处口径冲突", expect:"统一为一种处置", actual:"实现按「忽略非法编码并记 warn」",
+          impact:"无功能影响，文档需统一", suggest:"经确认保留忽略口径，文档待同步" }
+      ],
+      cases: [
+        { key:"C01", scope:"sale.posScreenAdIoAccount", title:"存量配置 area_scope 为空，记账", cat:"normal", prio:"P0",
+          expected:"接口行与改造前逐行一致（回归基线）", source:"sd_test_item", sdRef:"测试重点关注项 #1",
+          results:[{run:1,verdict:"FAIL",cost:412,assert:"genCount 期望 12（全量门店），实际 3 → 空值分支多过滤",
+                    owner:"our_code",reason:"空值分支多加了 area_code 过滤"},
+                   {run:2,verdict:"PASS",cost:96,assert:"genCount=12，与改造前基线逐行一致"}] },
+        { key:"C02", scope:"sale.posScreenAdIoAccount", title:"配置多个区域编码记账", cat:"normal", prio:"P0",
+          expected:"仅命中区域的门店产生行，区域外旧行置 com_udp_type=2", source:"sd_test_item", sdRef:"#2",
+          results:[{run:1,verdict:"PASS",cost:388,assert:"命中 5 家 / 区域外 7 家置删除标记"},
+                   {run:2,verdict:"PASS",cost:91,assert:"同上，行数与 R1 一致"}] },
+        { key:"C03", scope:"sale.posScreenAdIoAccount", title:"录入「换行+重复+前后空格」的区域编码", cat:"validation", prio:"P0",
+          expected:"落库为去重后的逗号分隔串，详情回显一致", source:"sd_test_item", sdRef:"#3",
+          results:[{run:1,verdict:"FAIL",cost:120,assert:"落库 ' A01, A01 ,B02 '，未 trim 未去重",
+                    owner:"our_code",reason:"保存前未归一化"},
+                   {run:2,verdict:"PASS",cost:88,assert:"落库 'A01,B02'，回显一致"}] },
+        { key:"C04", scope:"sale.posScreenAdIoAccount", title:"区域编码含字母 / 超 500 字符", cat:"validation", prio:"P1",
+          expected:"后端返回 400 并提示格式非法", source:"sd_test_item", sdRef:"#4",
+          results:[{run:1,verdict:"PASS",cost:65,assert:"code=0,msg=区域编码格式非法"},
+                   {run:2,verdict:"PASS",cost:61,assert:"同上"}] },
+        { key:"C05", scope:"sale.posScreenAdIoAccount", title:"已配置区域后清空区域并保存", cat:"boundary", prio:"P0",
+          expected:"落库为空（不是旧值残留），记账后恢复全量生成", source:"sd_test_item", sdRef:"#5",
+          results:[{run:1,verdict:"PASS",cost:301,assert:"area_scope 为 ''，记账 genCount=12"},
+                   {run:2,verdict:"PASS",cost:94,assert:"同上"}] },
+        { key:"C06", scope:"sale.posScreenAdIoAccount", title:"门店 sys_org.area_code 为空且配置有区域", cat:"boundary", prio:"P1",
+          expected:"该门店不生成任何接口行（含字幕行）", source:"sd_test_item", sdRef:"#6",
+          results:[{run:1,verdict:"PASS",cost:276,assert:"门店 66667 无行"},
+                   {run:2,verdict:"PASS",cost:90,assert:"同上"}] },
+        { key:"C07", scope:"sale.posScreenAdIoAccount", title:"组织范围「包含下级」叠加区域", cat:"boundary", prio:"P1",
+          expected:"取两者交集，指定门店不在区域内同样剔除", source:"sd_test_item", sdRef:"#7",
+          results:[{run:1,verdict:"PASS",cost:340,assert:"交集 3 家，指定门店 2 家被剔除"},
+                   {run:2,verdict:"PASS",cost:102,assert:"同上"}] },
+        { key:"C08", scope:"sale.posScreenAdIoAccount", title:"配置有区域但所有门店都不命中", cat:"no_data", prio:"P1",
+          expected:"不报错；旧接口行全部置删除标记", source:"sd_test_item", sdRef:"#8",
+          results:[{run:1,verdict:"PASS",cost:288,assert:"genCount=0，旧行 com_udp_type=2"},
+                   {run:2,verdict:"PASS",cost:87,assert:"同上"}] },
+        { key:"C09", scope:"ITEM_SYS_ORG_INFO", title:"新增门店落在 area_scope 内", cat:"normal", prio:"P0",
+          expected:"自动补齐接口行（媒体行 + 字幕行）", source:"sd_test_item", sdRef:"#9",
+          results:[{run:1,verdict:"PASS",cost:150,assert:"新增 1 家 → 2 行"},
+                   {run:2,verdict:"PASS",cost:142,assert:"同上"}] },
+        { key:"C10", scope:"ITEM_SYS_ORG_INFO", title:"新增门店不在 area_scope 内", cat:"normal", prio:"P0",
+          expected:"不产生接口行，日志有跳过记录", source:"sd_test_item", sdRef:"#10",
+          results:[{run:1,verdict:"PASS",cost:148,assert:"0 行 + warn 跳过日志"},
+                   {run:2,verdict:"PASS",cost:139,assert:"同上"}] },
+        { key:"C11", scope:"ORG_NODE_FLUSH", title:"重置(2) → 再记账(1)，期间改过区域", cat:"normal", prio:"P1",
+          expected:"按最新区域重新生成，老门店行置删除", source:"sd_test_item", sdRef:"#11",
+          results:[{run:1,verdict:"PASS",cost:410,assert:"老 7 家删除标记 + 新 5 家生成"},
+                   {run:2,verdict:"PASS",cost:118,assert:"同上"}] },
+        { key:"C12", scope:"ORG_NODE_FLUSH", title:"停用(3) 配置", cat:"normal", prio:"P1",
+          expected:"只删不增", source:"sd_test_item", sdRef:"#12",
+          results:[{run:1,verdict:"PASS",cost:120,assert:"0 生成，全部置删除"},
+                   {run:2,verdict:"PASS",cost:76,assert:"同上"}] },
+        { key:"C13", scope:"sale.posScreenAdIoAccount", title:"多条互不重叠配置叠加时新增门店", cat:"boundary", prio:"P1",
+          expected:"仅命中的配置补数据，未命中配置不生成行", source:"manual", sdRef:"补充用例",
+          results:[{run:1,verdict:"NOT_RUN",cost:null,assert:"R1 未覆盖", owner:"unknown",reason:"首轮未设计，R2 补入"},
+                   {run:2,verdict:"PASS",cost:133,assert:"配置 A 命中 1 行，配置 B 0 行"}] },
+        { key:"C14", scope:"pos/ScreenAd.vue", title:"配置页列表/详情/保存/清空回显", cat:"normal", prio:"P0",
+          expected:"保存后详情回显一致，清空后为空", source:"sd_test_item", sdRef:"#1–#4（前端）",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"前端未发布，无法验证",
+                    owner:"env",reason:"前端本轮未部署"},
+                   {run:2,verdict:"BLOCKED",cost:null,assert:"前端仍未发布",
+                    owner:"env",reason:"前端本轮未部署"}] }
+      ],
+      evidence: [
+        { kind:"log", title:"记账接口日志：genCount=3（R1 缺陷现场）", file:"evidence/E-LOG-01-account-R1.log",
+          content:"2026-11-20 10:42:11.338 INFO  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdIoServiceImpl - account start, req={orgScopeType:1}\n2026-11-20 10:42:11.681 INFO  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdIoServiceImpl - areaScope=[], filterByArea=TRUE\n2026-11-20 10:42:11.902 INFO  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdIoServiceImpl - matched shops=3, genRows=3\n2026-11-20 10:42:11.903 WARN  [http-nio-7951-exec-7] c.h.a.s.PosScreenAdServiceImpl - 9 shops skipped by area_code" },
+        { kind:"sql", title:"pos_screen_ad_io 记账后行数核对（R1）", file:"evidence/E-SQL-01-pos_screen_ad_io.txt",
+          content:"SELECT COUNT(*) AS rows_cnt, SUM(com_udp_type=2) AS del_cnt\nFROM aip4_sale.pos_screen_ad_io WHERE ad_id = 90001;\n\nrows_cnt | del_cnt\n---------+--------\n      3 | 12\n\n-- 期望 rows_cnt=12（全量有效门店），实测 3" },
+        { kind:"resp", title:"R2 回归：C01 用例响应", file:"evidence/E-RESP-01-C01-R2.json",
+          content:'{\n  "code": 1,\n  "msg": "success",\n  "data": { "genCount": 12, "delCount": 0, "cost": 96 }\n}' },
+        { kind:"script", title:"R1 造数脚本（已执行，数据未清理）", file:"evidence/E-SCRIPT-01-testdata.sql",
+          content:"-- 门店 66666 的三态配置：area_scope NULL / 多区域 / 非法编码\nDELETE FROM aip4_sale.pos_screen_ad WHERE ad_name LIKE 'TEST8287%';\nINSERT INTO aip4_sale.pos_screen_ad (ad_id, ad_name, area_scope, status) VALUES\n  (90001,'TEST8287-NULL',NULL,'1'),\n  (90002,'TEST8287-MULTI','A01,B02','1'),\n  (90003,'TEST8287-BAD','A01,xx!','1');" }
+      ],
+      datasets: [
+        { db:"aip4_sale", table:"pos_screen_ad", shard:"-", key:"66666", prefix:"TEST8287", rows:3,
+          keyword:"area_scope NULL / 多区域 / 非法编码 三态", cleaned:false },
+        { db:"aip4_sale", table:"sys_org", shard:"-", key:"66666/66667", prefix:"-", rows:2,
+          keyword:"area_code 有值 / 为空", cleaned:true }
+      ],
+      notes: [
+        { author:"陈晓东", at:"2026-11-21 10:12", cat:"decision",
+          text:"F4 两条口径冲突按「忽略非法编码并记 warn」定，开发不用改代码；SD 方案章节我这边补一句，走文档变更。" },
+        { author:"刘伟杰", at:"2026-11-24 11:48", cat:"discuss",
+          text:"F3 已记入 SD 待办，不影响本期放行。前端页面等 4.3.1 前端包发布后我再单独验一轮，run 号 8287-R3。" }
+      ]
+    },
+    {
+      jira: "HIAIP-8303", related: [],
+      title: "南非离线盘点商品数据包文件下发",
+      customer: "南非", category: "定时任务", version: "4.3.1",
+      services: ["aip-data-trans","aip-file"],
+      owner: "刘伟杰", team: ["李娜","王强"],
+      status: "accepted_with_risk", statusText: "带风险验收", finalVerdict: "pass_with_risk",
+      sd: "SD20261118_HIAIP-8303_南非离线盘点商品数据包文件下发.md",
+      basis: "SD 合文档 + 2026-11-19 一次完整生成实测",
+      descSrc: "SD20261118_HIAIP-8303 §需求描述 / §实现思路·方案",
+      sdChanged: false,
+      desc: [
+        "南非离线盘点需要商品基础数据包。中台按周期生成两个数据包（商品主档、商品多条码），商务助手下载后本地导入，再用 `dataBagCreateTag` 作 `timeMark` 增量同步。",
+        "",
+        "1. 新增生成入口 `/inner/gen-upload/data-packet`，产出 zip + csv：商品主档（`item_code=1001`，14 列）、商品多条码（`1003`，4 列）。",
+        "2. 包经 `aip-file` 的 `/inner/data-upload` 上传，地址与批次标识登记到 `main_data_trans_cfg`。",
+        "3. 分页查询出参新增 `dataPacketUrl`、`dataBagCreateTag`；`needOriDataPacket` 严格「只认 1」，未生成时为空串。",
+        "4. 私有读 OSS 由开关 `SUPPORT_CMP7_PRIVATE_OSS_BUCKET` 决定落相对路径还是完整地址。",
+        "5. 定时任务 `dataTransDataPacketHandler` 每周生成，与人工触发共用同步锁。"
+      ].join("\n"),
+      design: [
+        "**生成**：`DataPacketGenService` 按包类型分页导出 csv（表头与接口出参字段名逐字一致），批次进度打日志；行数与表数量对齐。",
+        "",
+        "**打包与上传**：csv 压 zip，单包需 < 99MB（`aip-file` multipart 上限），按 50 万行估算留余量；上传失败按 fail-open 处理——入口仍返回成功、记 error、保留上一周期包地址。",
+        "",
+        "**登记**：地址与 `data_bag_create_tag`（本次导出内容的**最大 `time_mark`**，不是导出后的表内最大值）写入 `main_data_trans_cfg`。",
+        "",
+        "**出参**：`dataPacketUrl`、`dataBagCreateTag` 与 `total` 同级；`needOriDataPacket` 严格只认 1，其余取值不查配置表、不调签名接口，两字段返回空串。",
+        "",
+        "**私有读两分支**：开关=1 时落相对路径、接口返回带 `Expires/Signature` 的完整地址；=0 时落完整地址、接口原样返回。落库绝不允许存签名地址（会过期）。",
+        "",
+        "**同步锁**：`aip4:sync-lock:data-packet-gen`，并发或定时撞车时只跑一次，另一条 warn 跳过；Redis 不可用则记 error 且不动配置。",
+        "",
+        "| 项 | 内容 |",
+        "|---|---|",
+        "| 服务 | aip-data-trans（生成）＋ aip-file（存储） |",
+        "| 接口 | `/inner/gen-upload/data-packet`、`/inner/data-upload`、`datatran.pluPageQuery`、`datatran.pluBarPageQuery` |",
+        "| 库表 | `main_data_trans_cfg` 登记地址与 tag；商品/多条码表只读 |",
+        "| 定时 | `dataTransDataPacketHandler`，cron `0 0 2 ? * 2`，注册脚本默认 `trigger_status=0` 需手工启用 |"
+      ].join("\n"),
+      verdictNote: "生成链路与出参口径已验证；生产量级（50 万行）与 aip-file 故障降级两项需在接近生产的量级/停机窗口再验，本轮记为未验证。",
+      runs: [
+        { runNo:"8303-R1-20261119", round:1, type:"apitest", title:"第1轮·生成入口 + 出参 + 定时任务",
+          env:"网关 10.18.8.195:9999 / 商品 13.3 万行", code:"release/4.3.1@b9d0e21", operator:"Hermes", reviewer:"王强",
+          started:"2026-11-19 10:00", finished:"2026-11-19 16:20", verdict:"PASS",
+          cnt:{pass:8,fail:0,blocked:4,skip:0,notRun:0},
+          summary:"8 条通过；4 条阻塞：生产量级、aip-file 停服降级、xxl-job cron 触发、并发锁实测各缺环境条件。" }
+      ],
+      scope: [
+        { type:"api", code:"/inner/gen-upload/data-packet", name:"数据包生成入口", service:"aip-data-trans", inScope:true },
+        { type:"api", code:"datatran.pluPageQuery", name:"商品主档增量分页查询", service:"aip-data-trans", inScope:true },
+        { type:"api", code:"datatran.pluBarPageQuery", name:"商品多条码分页查询", service:"aip-data-trans", inScope:true },
+        { type:"api", code:"/inner/data-upload", name:"服务间文件上传（aip-file）", service:"aip-file", inScope:true },
+        { type:"job", code:"job:dataTransDataPacketHandler", name:"数据包生成定时任务", inScope:true },
+        { type:"config", code:"SUPPORT_CMP7_PRIVATE_OSS_BUCKET", name:"私有读开关两分支", inScope:true },
+        { type:"feature", code:"生产量级 50 万行", name:"导出耗时/包大小/内存峰值", inScope:false,
+          skip:"测试库仅 13.3 万行（约 1/3.8），量级验证须在接近生产数据量的环境做" }
+      ],
+      findings: [
+        { no:"F1", type:"non_blocking", sev:"minor", title:"csv 表头与出参字段名两处维护，改一处易漏",
+          loc:"PluDataPacketService.java:212 / DataPacketCsvWriter.java:58", status:"open", statusText:"建议确认",
+          basis:"SD §测试重点关注项：表头须与出参逐字一致",
+          expect:"表头由出参字段派生，单一来源", actual:"目前两处硬编码", impact:"后续加字段易漂移", suggest:"改为从 DTO 字段注解生成表头" },
+        { no:"F2", type:"impl_decision", sev:"info", title:"needOriDataPacket 严格「只认 1」，其它取值一律空串",
+          loc:"PluDataPacketController.java:74", status:"accepted_asis", statusText:"按口径保留",
+          basis:"SD §入参取值口径", expect:"非法值不报错、不查配置", actual:"实现符合", impact:"无",
+          suggest:"文档已写明，无需改" }
+      ],
+      cases: [
+        { key:"C01", scope:"/inner/gen-upload/data-packet", title:"手工触发一次完整生成", cat:"normal", prio:"P0",
+          expected:"两个 zip 均生成并登记 item_code 1001/1003", source:"sd_test_item", sdRef:"测试范围 行1",
+          results:[{run:1,verdict:"PASS",cost:41200,assert:"1001 生成 13.3 万行 / 1003 生成 3.1 万行，均登记成功"}] },
+        { key:"C02", scope:"/inner/gen-upload/data-packet", title:"csv 表头与出参逐字一致", cat:"normal", prio:"P0",
+          expected:"商品主档 14 列、多条码 4 列按文档顺序", source:"sd_test_item", sdRef:"测试重点关注项 行1",
+          results:[{run:1,verdict:"PASS",cost:null,assert:"14 列逐字比对一致（pluId,pluCode,...,timeMark）"}] },
+        { key:"C03", scope:"/inner/gen-upload/data-packet", title:"特殊字符商品（名称含逗号/引号/换行）", cat:"boundary", prio:"P0",
+          expected:"导出后导入不错列、不断行", source:"manual", sdRef:"补充用例",
+          results:[{run:1,verdict:"PASS",cost:null,assert:"3 条特殊字符商品，导入后列数与行数正确"}] },
+        { key:"C04", scope:"datatran.pluPageQuery", title:"未生成数据包时两字段返回空串", cat:"no_data", prio:"P0",
+          expected:"dataPacketUrl / dataBagCreateTag 均为 \"\"", source:"sd_test_item", sdRef:"测试范围 行4",
+          results:[{run:1,verdict:"PASS",cost:132,assert:"两字段 === \"\"（非 null）"}] },
+        { key:"C05", scope:"datatran.pluPageQuery", title:"needOriDataPacket 取值口径（1 / 0 / 空 / 2 / true）", cat:"validation", prio:"P1",
+          expected:"只认 1；其余取值为空串且不查配置表", source:"sd_test_item", sdRef:"测试范围 行10",
+          results:[{run:1,verdict:"PASS",cost:118,assert:"5 种取值，仅 1 有值；日志无 private-url-gen 调用"}] },
+        { key:"C06", scope:"datatran.pluPageQuery", title:"初始化到增量的衔接（timeMark 闭合）", cat:"boundary", prio:"P0",
+          expected:"包内最大 timeMark == dataBagCreateTag，增量无重复无遗漏", source:"sd_test_item", sdRef:"测试重点关注项 末",
+          results:[{run:1,verdict:"PASS",cost:260,assert:"集合比对：包内 133120 + 增量 37 = 全量 133157，无交集重复"}] },
+        { key:"C07", scope:"config:SUPPORT_CMP7_PRIVATE_OSS_BUCKET", title:"私有读开关 =1 分支", cat:"normal", prio:"P1",
+          expected:"落库相对路径，接口返回带 Signature 的完整地址", source:"sd_test_item", sdRef:"测试范围 行3",
+          results:[{run:1,verdict:"PASS",cost:210,assert:"URL 含 Expires/OSSAccessKeyId/Signature，库里为相对路径"}] },
+        { key:"C08", scope:"config:SUPPORT_CMP7_PRIVATE_OSS_BUCKET", title:"私有读开关 =0 分支", cat:"normal", prio:"P1",
+          expected:"落完整地址，接口原样返回", source:"sd_test_item", sdRef:"测试范围 行3",
+          results:[{run:1,verdict:"PASS",cost:198,assert:"两处一致为公网完整地址"}] },
+        { key:"C09", scope:"job:dataTransDataPacketHandler", title:"xxl-job 手工执行一次", cat:"normal", prio:"P1",
+          expected:"返回成功，配置行被更新一次", source:"sd_test_item", sdRef:"测试范围 行6",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"调度中心任务 trigger_status=0（默认不启动），需先手工启用",
+                    owner:"env",reason:"脚本默认不启动，需在调度中心启用后再验"}] },
+        { key:"C10", scope:"/inner/gen-upload/data-packet", title:"并发触发：同步锁只放行一次", cat:"concurrency", prio:"P1",
+          expected:"一条执行、一条 warn 跳过，配置行只更新一次", source:"sd_test_item", sdRef:"测试范围 行7",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"需两个请求真并发；单机顺序调用无法构造",
+                    owner:"env",reason:"需并发压测环境或双实例"}] },
+        { key:"C11", scope:"/inner/gen-upload/data-packet", title:"aip-file 停服时生成入口降级", cat:"regression", prio:"P1",
+          expected:"入口仍返回成功、日志 error、旧地址仍可用", source:"sd_test_item", sdRef:"测试范围 行13",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"停 aip-file 会影响同环境其它服务，需停机窗口",
+                    owner:"env",reason:"需运维配合的停机窗口"}] },
+        { key:"C12", scope:"/inner/gen-upload/data-packet", title:"生产量级（50 万行）导出", cat:"regression", prio:"P2",
+          expected:"行数一致、单包 <99MB、耗时与内存可接受", source:"sd_test_item", sdRef:"测试范围 行12",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"测试库 13.3 万行，量级不足",
+                    owner:"env",reason:"需接近生产数据量的环境"}] }
+      ],
+      evidence: [
+        { kind:"log", title:"一次完整生成的日志摘录", file:"evidence/E-LOG-02-gen.log",
+          content:"2026-11-19 11:02:33.114 INFO  DataPacketGenService - gen start, taskId=dp-20261119-01\n2026-11-19 11:02:41.882 INFO  DataPacketGenService - plu pack batch=3/6 rows=40000\n2026-11-19 11:03:02.551 INFO  DataPacketGenService - csv size=18.4MB, zip size=3.9MB\n2026-11-19 11:03:04.117 INFO  DataPacketGenService - upload ok, url=https://oss.../plu_20261119.zip, cost=1652ms\n2026-11-19 11:03:04.190 INFO  DataPacketGenService - register itemCode=1001 tag=2026-11-19 10:58:12" },
+        { kind:"sql", title:"main_data_trans_cfg 登记结果", file:"evidence/E-SQL-02-cfg.txt",
+          content:"SELECT item_code, data_packet_url, data_bag_create_tag, update_time\nFROM ngbe_data.main_data_trans_cfg WHERE item_code IN (1001,1003);\n\n1001 | /data-packet/plu_20261119.zip | 2026-11-19 10:58:12 | 2026-11-19 11:03:04\n1003 | /data-packet/plubar_20261119.zip | 2026-11-19 10:58:09 | 2026-11-19 11:03:06" }
+      ],
+      datasets: [
+        { db:"ngbe_data", table:"main_data_trans_cfg", shard:"-", key:"item_code=1001/1003", prefix:"-", rows:2,
+          keyword:"相对路径 vs 完整地址两分支", cleaned:false }
+      ],
+      notes: [
+        { author:"王强", at:"2026-11-20 09:05", cat:"risk",
+          text:"生产量级未验，先按 13.3 万行外推（约 1/3.8）。50 万行必须在生产前跑一次，已记入上线检查表第 4 项。" },
+        { author:"李娜", at:"2026-11-20 14:30", cat:"discuss",
+          text:"csv 表头两处维护的问题我改成从 DTO 字段注解生成，下个迭代提，本期先不动。" }
+      ]
+    },
+    {
+      jira: "HIAIP-8247", related: ["HIAIP-8248","HIAIP-8249"],
+      title: "喜旺收货箱数及退货申请箱数、收货差异图片推送",
+      customer: "喜旺", category: "单据", version: "4.3.1",
+      services: ["aip-nsos","aip-sbm"],
+      owner: "张伟", team: ["刘伟杰","李娜"],
+      status: "retesting", statusText: "待复测", finalVerdict: null,
+      sd: "SD20261116_HIAIP-8247-8248-8249_喜旺收货箱数及退货申请箱数.md",
+      basis: "SD 合文档（三个需求合批）",
+      descSrc: "SD20261116_HIAIP-8247-8248-8249 §需求描述（三节合并）",
+      sdChanged: true,
+      desc: [
+        "喜旺要求收货单、收货差异申请、门店退货申请支持按「箱数」录入与展示，并把箱数推送到 CMP7。三个需求合批登记：",
+        "",
+        "**HIAIP-8247 收货单**：`zcys_main` / `zcys_detail` 增加箱数，CMP 下发时可带箱数。",
+        "",
+        "**HIAIP-8248 收货差异申请**：差异申请增加箱数，并对箱数做累计校验；收货差异图片随单据推送。",
+        "",
+        "**HIAIP-8249 门店退货申请**：`ts_main` / `ts_detail` 增加申请箱数。",
+        "",
+        "> 搜 `8248` / `8249` 都能命中本条（`related_jira` 关联号）。"
+      ].join("\n"),
+      design: [
+        "**落库**：`zcys_main`/`zcys_detail`、`ts_main`/`ts_detail` 各增箱数列，均可空（存量单据无箱数）。",
+        "",
+        "**箱数换算**：按商品包装率由件数换算箱数；非整除时的取整口径业务未定，当前实现静默取整、零头丢弃——已列为 **F3 待确认项**。",
+        "",
+        "**累计校验**：差异申请的箱数要纳入「累计申请 ＋ 本次 ≤ 原单数量」校验，与件数维度同口径。",
+        "",
+        "**推送**：CMP7 出站报文 `dataInterface request` 主表与明细都带 `boxCount`。",
+        "",
+        "**未传口径**：整单提交下未传箱数时存 NULL 还是保留原值，两处文档口径冲突（**F1**），负责人已拍板「保留原值」，SD 待同步。",
+        "",
+        "| 项 | 内容 |",
+        "|---|---|",
+        "| 服务 | aip-nsos（推送经 cmp7） |",
+        "| 接口 | `nsos.confirmZcys` / `getZcys` / `getZcysList` / `addTs` / `addTscha` |",
+        "| 库表 | `zcys_main`、`zcys_detail`、`ts_main`、`ts_detail` 各加箱数列 |",
+        "| 兼容 | 箱数可空，存量单据与旧报文不受影响 |"
+      ].join("\n"),
+      verdictNote: null,
+      runs: [
+        { runNo:"8247-R1-20261123", round:1, type:"mixed", title:"第1轮·走查 + 收货/退货三接口测试",
+          env:"网关 10.18.8.195:9999 / cmp6 10.16.8.22", code:"release/4.3.1@c41f9de", operator:"Hermes", reviewer:null,
+          started:"2026-11-23 09:20", finished:"2026-11-23 18:05", verdict:"FAIL",
+          cnt:{pass:6,fail:2,blocked:1,skip:0,notRun:1},
+          summary:"箱数换算与推送字段通过；2 条失败：未传箱数时按「未传保留原值」写库与「整单提交存 NULL」口径冲突；1 条阻塞（推送对端拒收，需对端已下发单号）。" }
+      ],
+      scope: [
+        { type:"api", code:"nsos.confirmZcys", name:"cmp 下发收货单确认", service:"aip-nsos", inScope:true },
+        { type:"api", code:"nsos.getZcys", name:"收货单详情查询", service:"aip-nsos", inScope:true },
+        { type:"api", code:"nsos.addTs", name:"门店退货申请新增", service:"aip-nsos", inScope:true },
+        { type:"api", code:"nsos.addTscha", name:"收货差异申请", service:"aip-nsos", inScope:true },
+        { type:"feature", code:"推送 CMP7 箱数字段", name:"dataInterface 报文含箱数", service:"aip-nsos", inScope:true },
+        { type:"api", code:"nsos.getTs", name:"退货申请详情", inScope:false, skip:"本期无字段变更，仅回归" }
+      ],
+      findings: [
+        { no:"F1", type:"doc_conflict", sev:"major", title:"未传箱数时：写 NULL 还是保留原值，两处口径冲突",
+          loc:"SD §实现思路 方案条目3 / §空值和极端情况", status:"open", statusText:"待你拍板",
+          basis:"§方案写「整单提交，未传即视作没填应存 NULL」；§空值章节写「未传保留原值」",
+          expect:"两处统一为一种口径", actual:"确认前按保留原值实现（MP 默认 NOT_NULL 策略）",
+          impact:"若按整单提交口径，重复下发时会残留上一版箱数", suggest:"定一种：NULL 覆盖需显式 .set()；保留原值则当前实现不动" },
+        { no:"F2", type:"defect", sev:"major", title:"差异申请未校验「累计申请 + 本次 ≤ 原单数量」的箱数维度",
+          loc:"TschaServiceImpl.java:214", status:"open", statusText:"待修",
+          basis:"SD §业务边界：累计型校验须覆盖箱数", expect:"超量时拒绝并提示", actual:"实测可超量提交成功",
+          impact:"可造成超量差异申请", suggest:"补累计校验，口径同件数维度" },
+        { no:"F3", type:"non_blocking", sev:"minor", title:"箱数换算未做整除校验，零头被静默丢弃",
+          loc:"ZcysConverter.java:88", status:"open", statusText:"建议确认",
+          basis:"SD 未规定", expect:"建议非整除时报错", actual:"实测 10 件 / 12 件每箱 → 0 箱余 10 件，静默取 0",
+          impact:"盘点对账可能出现数量差", suggest:"非整除时按向上取整或报错，需业务确认" }
+      ],
+      cases: [
+        { key:"C01", scope:"nsos.confirmZcys", title:"正常下发含箱数的收货单", cat:"normal", prio:"P0",
+          expected:"zcys_main/zcys_detail 箱数字段落库正确", source:"manual", sdRef:"接口一 入参变化",
+          results:[{run:1,verdict:"PASS",cost:520,assert:"表头 12 箱 / 明细 3 行箱数合计 12"}] },
+        { key:"C02", scope:"nsos.confirmZcys", title:"未传箱数字段再次下发", cat:"boundary", prio:"P0",
+          expected:"按最终口径：存 NULL（或保留原值）", source:"manual", sdRef:"§空值和极端情况",
+          results:[{run:1,verdict:"FAIL",cost:498,assert:"库内仍是上一版箱数，未置 NULL",
+                    owner:"our_code",reason:"与「整单提交未传存 NULL」口径冲突，待口径确认"}] },
+        { key:"C03", scope:"nsos.confirmZcys", title:"箱数为 0 / 负数 / 小数", cat:"validation", prio:"P1",
+          expected:"拒绝并提示箱数非法", source:"manual", sdRef:"补充用例",
+          results:[{run:1,verdict:"PASS",cost:120,assert:"三种取值均 code=0 并提示"}] },
+        { key:"C04", scope:"nsos.getZcys", title:"详情查询回显箱数", cat:"normal", prio:"P0",
+          expected:"出参箱数字段与库内一致", source:"manual", sdRef:"接口二 出参变化",
+          results:[{run:1,verdict:"PASS",cost:88,assert:"3 行明细箱数与库内逐字一致"}] },
+        { key:"C05", scope:"nsos.addTs", title:"退货申请含申请箱数", cat:"normal", prio:"P0",
+          expected:"ts_main / ts_detail 箱数落库", source:"manual", sdRef:"接口三",
+          results:[{run:1,verdict:"PASS",cost:440,assert:"5 箱 / 明细 2 行"}] },
+        { key:"C06", scope:"nsos.addTs", title:"同一原单二次申请超量（件数维度）", cat:"boundary", prio:"P1",
+          expected:"被累计校验拦截", source:"manual", sdRef:"累积校验",
+          results:[{run:1,verdict:"PASS",cost:410,assert:"提示少货数量与已申请之和不可大于原进货数量"}] },
+        { key:"C07", scope:"nsos.addTscha", title:"差异申请超量（箱数维度）", cat:"boundary", prio:"P0",
+          expected:"被累计校验拦截", source:"manual", sdRef:"§业务边界",
+          results:[{run:1,verdict:"FAIL",cost:433,assert:"超量提交成功，未拦截",
+                    owner:"our_code",reason:"箱数维度累计校验缺失"}] },
+        { key:"C08", scope:"推送 CMP7 箱数字段", title:"出站报文含箱数字段", cat:"push", prio:"P0",
+          expected:"dataInterface request 原文含 boxCount", source:"manual", sdRef:"§出站报文取值口径",
+          results:[{run:1,verdict:"PASS",cost:null,assert:"日志原文 \"boxCount\":\"12\" 存在"}] },
+        { key:"C09", scope:"推送 CMP7 箱数字段", title:"对端拒收场景归因", cat:"push", prio:"P1",
+          expected:"return_code=2001 时能定位到我方输入", source:"manual", sdRef:"补充用例",
+          results:[{run:1,verdict:"BLOCKED",cost:null,assert:"自造收货单号对端不存在，无法验真实回调",
+                    owner:"env",reason:"需对端已下发的单号"}] },
+        { key:"C10", scope:"nsos.getTs", title:"退货申请详情回归（无字段变更）", cat:"regression", prio:"P2",
+          expected:"行为与改造前一致", source:"matrix", sdRef:"不受影响接口",
+          results:[{run:1,verdict:"NOT_RUN",cost:null,assert:"本轮未跑", owner:"unknown",reason:"时间不足，复测补"}] }
+      ],
+      evidence: [
+        { kind:"log", title:"出站报文：dataInterface request（含 boxCount）", file:"evidence/E-LOG-03-push.log",
+          content:'2026-11-23 15:12:41.772 INFO [bill-push-3] c.h.a.n.u.Cmp7DataInterfaceUtil - dataInterface request: {"billMain":{"billNo":"TEST8247-001","boxCount":"12"},"pluList":[{"pluCode":"00095152","boxCount":3}]}\n2026-11-23 15:12:42.913 INFO [bill-push-3] c.h.a.n.u.Cmp7DataInterfaceUtil - dataInterface response: {"biz_response":{"return_code":"1000","data":[]}}' },
+        { kind:"sql", title:"箱数落库核对", file:"evidence/E-SQL-03-box.txt",
+          content:"SELECT order_no, box_count, SUM(box_count) AS detail_box FROM aip4_nsos.zcys_main m JOIN aip4_nsos.zcys_detail d USING(order_no) WHERE order_no='TEST8247-001' GROUP BY order_no;\n\norder_no       | box_count | detail_box\n---------------+-----------+-----------\nTEST8247-001   |        12 |         12" }
+      ],
+      datasets: [
+        { db:"aip4_nsos", table:"zcys_main / zcys_detail", shard:"p1..p4", key:"TEST8247", prefix:"TEST8247", rows:6,
+          keyword:"箱数整除 / 非整除 / 零头丢弃", cleaned:false },
+        { db:"aip4_nsos", table:"ts_main / ts_detail", shard:"-", key:"TEST8247", prefix:"TEST8247", rows:4,
+          keyword:"超量累计校验 正反向", cleaned:false }
+      ],
+      notes: [
+        { author:"张伟", at:"2026-11-23 19:20", cat:"discuss",
+          text:"F1 我倾向「未传保留原值」。改成整单提交存 NULL 的话，二次下发会丢掉上一版箱数，风险比省事大。等伟杰定。" },
+        { author:"李娜", at:"2026-11-24 09:15", cat:"discuss",
+          text:"F2 箱数维度累计校验已补，本地自测超量能被拦，等复测。F3 的零头丢弃要业务给口径，我不动。" },
+        { author:"刘伟杰", at:"2026-11-24 09:40", cat:"decision",
+          text:"F1 按「未传保留原值」定，我在 SD 里把空值章节的口径改过来，方案条目那句删掉。复测 run 号 8247-R2。" }
+      ]
+    }
+  ]
+};
+
+/* ============ 状态 ============ */
+const state = { view:"req", jira:"HIAIP-8287", tab:"brief", expanded:new Set() };
+
+/* ============ 工具 ============ */
+const $ = (s,r=document)=>r.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ini = n => { const s=String(n||"?").trim(); if(!s) return "?"; return /[a-zA-Z]/.test(s[0]) ? s[0].toUpperCase() : s[0]; };
+const avCls = n => "a" + ((String(n||"?").charCodeAt(0) % 4) + 1);
+const whoChip = n => `<span class="who"><i class="av ${avCls(n)}">${esc(ini(n))}</i>${esc(n)}</span>`;
+const req = () => DATA.requirements.find(r=>r.jira===state.jira);
+const VCLS = {PASS:"b-pass",FAIL:"b-fail",BLOCKED:"b-block",SKIP:"b-skip",NOT_RUN:"b-notrun"};
+const vBadge = v => `<span class="b ${VCLS[v]||"b-soft"}">${esc(v)}</span>`;
+const lastRun = r => r.runs[r.runs.length-1];
+const passRate = r => {
+  const u = lastRun(r); if(!u) return null;
+  const t = u.cnt.pass+u.cnt.fail+u.cnt.blocked;
+  return t? Math.round(u.cnt.pass*1000/t)/10 : null;
+};
+
+/* --- 极简 markdown 渲染（够用于需求描述/设计摘要：标题/列表/粗体/行内码/引用/表格） --- */
+function md2html(md){
+  if(!md) return '<div class="muted">尚未登记。SD 抽取后由 qa ingest 写入 desc_md / design_md。</div>';
+  const inline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  const lines = String(md).replace(/\r/g, "").split("\n");
+  const out = []; let i = 0;
+  const isBlock = s => /^\s*(\||>|#{2,4}\s|\d+\.\s|[-*]\s)/.test(s);
+  while(i < lines.length){
+    const ln = lines[i];
+    if(!ln.trim()){ i++; continue; }
+    if(/^\s*\|/.test(ln)){
+      const rows = [];
+      while(i < lines.length && /^\s*\|/.test(lines[i])){ rows.push(lines[i]); i++; }
+      const cells = rows.map(r=>r.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim()));
+      const body = cells.filter(r=>!r.every(c=>/^:?-{2,}:?$/.test(c)));
+      if(body.length){
+        const head = body[0], rest = body.slice(1);
+        out.push(`<table><thead><tr>${head.map(c=>`<th>${inline(c)}</th>`).join("")}</tr></thead>`
+          + `<tbody>${rest.map(r=>`<tr>${r.map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+      }
+      continue;
+    }
+    let m = ln.match(/^(#{2,4})\s+(.*)$/);
+    if(m){ const lv=Math.min(m[1].length,4); out.push(`<h${lv}>${inline(m[2])}</h${lv}>`); i++; continue; }
+    if(/^\s*>\s?/.test(ln)){
+      const buf=[];
+      while(i < lines.length && /^\s*>\s?/.test(lines[i])){ buf.push(lines[i].replace(/^\s*>\s?/,"")); i++; }
+      out.push(`<blockquote>${buf.map(inline).join("<br>")}</blockquote>`); continue;
+    }
+    if(/^\s*\d+\.\s+/.test(ln)){
+      const buf=[];
+      while(i < lines.length && /^\s*\d+\.\s+/.test(lines[i])){ buf.push(lines[i].replace(/^\s*\d+\.\s+/,"")); i++; }
+      out.push(`<ol>${buf.map(x=>`<li>${inline(x)}</li>`).join("")}</ol>`); continue;
+    }
+    if(/^\s*[-*]\s+/.test(ln)){
+      const buf=[];
+      while(i < lines.length && /^\s*[-*]\s+/.test(lines[i])){ buf.push(lines[i].replace(/^\s*[-*]\s+/,"")); i++; }
+      out.push(`<ul>${buf.map(x=>`<li>${inline(x)}</li>`).join("")}</ul>`); continue;
+    }
+    const buf=[ln]; i++;
+    while(i < lines.length && lines[i].trim() && !isBlock(lines[i])){ buf.push(lines[i]); i++; }
+    out.push(`<p>${buf.map(inline).join("<br>")}</p>`);
+  }
+  return out.join("\n");
+}
+
+/* ============ 侧栏 ============ */
+function renderKpis(){
+  const all = DATA.requirements;
+  const cases = all.reduce((a,r)=>a+r.cases.length,0);
+  const openF = all.reduce((a,r)=>a+r.findings.filter(f=>f.status==="open").length,0);
+  const runs = all.reduce((a,r)=>a+r.runs.length,0);
+  const kv = [[all.length,"需求登记"],[cases,"用例"],[runs,"轮次"],[openF,"未关闭发现"]];
+  $("#kpis").innerHTML = kv.map(([n,l])=>`<div class="kpi"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+}
+
+function renderNav(){
+  $("#nav").innerHTML = DATA.requirements.map(r=>{
+    const u = lastRun(r);
+    const on = state.view==="req" && state.jira===r.jira;
+    const openF = r.findings.filter(f=>f.status==="open").length;
+    return `<div class="nav-item ${on?"on":""}" data-jira="${esc(r.jira)}">
+      <div class="row1">
+        <span class="jira">${esc(r.jira)}</span>
+        <span class="dot dv-${u?u.verdict:"NOT_RUN"}"></span>
+        <span class="b b-soft" style="margin-left:auto">${esc(r.statusText)}</span>
+      </div>
+      <div class="ttl">${esc(r.title)}</div>
+      <div class="row3">
+        <span class="who"><i class="av ${avCls(r.owner)}">${esc(ini(r.owner))}</i>${esc(r.owner)}</span>
+        <span>·</span><span>R${u?u.round:0}</span>
+        <span>·</span><span>${r.cases.length} 用例</span>
+        ${openF?`<span>·</span><span style="color:var(--fail)">${openF} 待处理</span>`:""}
+      </div>
+    </div>`;
+  }).join("");
+  $("#nav").querySelectorAll(".nav-item").forEach(el=>{
+    el.onclick = ()=>{ state.view="req"; state.jira=el.dataset.jira; state.tab="brief"; state.expanded.clear(); render(); };
+  });
+}
+
+/* ============ 需求详情 ============ */
+function renderMain(){
+  if(state.view==="library"){ renderLibrary(); return; }
+  const r = req(); if(!r){ $("#main").innerHTML = `<div class="empty">选择左侧需求</div>`; return; }
+  const u = lastRun(r), rate = passRate(r);
+  const bannerCls = r.finalVerdict==="pass"?"":(r.finalVerdict==="pass_with_risk"||r.finalVerdict===null?"warn":"bad");
+  const bannerTxt = r.finalVerdict==="pass"?"最终结论：通过":
+                    r.finalVerdict==="pass_with_risk"?"最终结论：带风险通过":
+                    r.finalVerdict===null?"最终结论：未定（待复测）":"最终结论：不通过";
+
+  const html = `
+  <div class="req-head">
+    <span class="jira">${esc(r.jira)}</span>
+    <h1>${esc(r.title)}</h1>
+    ${r.related.map(j=>`<span class="b b-soft">${esc(j)}</span>`).join("")}
+  </div>
+
+  <div class="meta">
+    <div><span>客户</span>${esc(r.customer)}</div>
+    <div><span>类别</span>${esc(r.category)}</div>
+    <div><span>版本</span><code>${esc(r.version)}</code></div>
+    <div><span>负责人</span>${whoChip(r.owner)}</div>
+    <div><span>参与</span>${(r.team||[]).map(whoChip).join(" ")||'<span class="muted">—</span>'}</div>
+    <div><span>服务</span>${r.services.map(s=>`<code>${esc(s)}</code>`).join(" ")}</div>
+    <div><span>SD</span><code>${esc(r.sd)}</code></div>
+  </div>
+
+  <div class="verdict-banner ${bannerCls}">
+    <div class="vh">
+      <span class="dot dv-${u?u.verdict:"NOT_RUN"}"></span>
+      ${bannerTxt}
+      <span class="b b-soft">${esc(r.statusText)}</span>
+      ${rate!==null?`<span class="b b-pass" style="margin-left:auto">最近一轮通过率 ${rate}%</span>`:""}
+    </div>
+    <p>${esc(r.verdictNote || "尚未给出最终结论；首轮结果见下方轮次卡与用例矩阵。")}</p>
+  </div>
+
+  <div class="runs">
+    ${r.runs.map(x=>{
+      const t = x.cnt.pass+x.cnt.fail+x.cnt.blocked+x.cnt.skip+x.cnt.notRun || 1;
+      const seg = (n,c)=> n? `<i class="${c}" style="width:${(n*100/t).toFixed(2)}%"></i>`:"";
+      return `<div class="run-card">
+        <div class="rc1"><span class="rn">${esc(x.runNo)}</span>${vBadge(x.verdict)}</div>
+        <div class="rt">${esc(x.title)}</div>
+        <div class="rm">${esc(x.code)}<br>${esc(x.started)} → ${esc(x.finished)}<br>执行 ${esc(x.operator)}${x.reviewer?` · 复核 ${esc(x.reviewer)}`:" · 待复核"}</div>
+        <div class="bar">${seg(x.cnt.pass,"bp")}${seg(x.cnt.fail,"bf")}${seg(x.cnt.blocked,"bb")}${seg(x.cnt.notRun,"bs")}</div>
+        <div class="cntline">
+          <span>PASS <b>${x.cnt.pass}</b></span><span>FAIL <b>${x.cnt.fail}</b></span>
+          <span>BLOCKED <b>${x.cnt.blocked}</b></span><span>NOT_RUN <b>${x.cnt.notRun}</b></span>
+        </div>
+      </div>`;
+    }).join("")}
+  </div>
+
+  <div class="tabs">
+    ${tabBtn("brief","需求与设计",null)}
+    ${tabBtn("findings","走查发现",r.findings.length)}
+    ${tabBtn("matrix","用例矩阵",r.cases.length)}
+    ${tabBtn("compare","轮次对比",r.runs.length>1?r.runs.length-1:0)}
+    ${tabBtn("scope","最终走查方案",r.scope.length)}
+    ${tabBtn("notes","讨论",(r.notes||[]).length)}
+    ${tabBtn("evidence","证据",r.evidence.length)}
+  </div>
+  <div class="pane" id="pane"></div>
+
+  <div class="foot-note">
+    样例数据来自最近实际需求（走查发现与用例描述按 SD 原文抽取，数值为演示）。真实平台中本页数据由
+    <code>qa render</code> 从 <code>aip_qa</code> 八表渲染，报告 md 同源生成。
+  </div>`;
+  $("#main").innerHTML = html;
+  $("#main").querySelectorAll(".tab").forEach(b=>{
+    b.onclick = ()=>{ state.tab=b.dataset.tab; render(); };
+  });
+  renderPane();
+}
+
+const tabBtn = (k,label,n)=>`<button class="tab ${state.tab===k?"on":""}" data-tab="${k}">${label}${n==null?"":`<span class="c">${n}</span>`}</button>`;
+
+function renderPane(){
+  const r = req(); const p = $("#pane");
+  if(state.tab==="brief") p.innerHTML = paneBrief(r);
+  else if(state.tab==="findings") p.innerHTML = paneFindings(r);
+  else if(state.tab==="matrix") p.innerHTML = paneMatrix(r);
+  else if(state.tab==="compare") p.innerHTML = paneCompare(r);
+  else if(state.tab==="scope") p.innerHTML = paneScope(r);
+  else if(state.tab==="notes") p.innerHTML = paneNotes(r);
+  else p.innerHTML = paneEvidence(r);
+  bindPane();
+}
+
+/* --- 需求与设计 --- */
+function paneBrief(r){
+  const u = lastRun(r);
+  const hashNote = r.sdChanged
+    ? `<span class="b b-block">SD 已变更 · 以下是 R${u?u.round:1} 登记时快照</span>`
+    : `<span class="b b-pass">与登记时 SD 一致</span>`;
+  return `<div class="st">
+      <h2>需求与设计</h2>
+      <span class="sub">点开需求先看这里：要做什么、怎么设计的</span>
+      <div class="spacer"></div>${hashNote}
+    </div>
+    <div class="brief-grid">
+      <div class="panel">
+        <div class="panel-h">
+          <span class="t">需求描述</span>
+          <span class="src">${esc(r.descSrc || "SD 原文节选")}</span>
+        </div>
+        <div class="md">${md2html(r.desc)}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-h">
+          <span class="t">简要设计方案</span>
+          <span class="src">agent 抽取 · 设计要点 + 接口/库表</span>
+        </div>
+        <div class="md">${md2html(r.design)}</div>
+      </div>
+    </div>
+    <div class="foot-note" style="margin-top:16px">
+      SD 原文：<code>${esc(r.sd)}</code><br>
+      这两块在 <code>qa ingest</code> 时从 SD 抽取落库（<code>desc_md</code> / <code>design_md</code>），
+      团队各人机器上没有 D 盘文件也能看；<code>sd_doc_hash</code> 变化时本节需重新抽取，避免拿旧设计去验新代码。
+    </div>`;
+}
+
+/* --- 走查发现 --- */
+function paneFindings(r){
+  const typeText = {defect:"缺陷",non_blocking:"非阻断",doc_outdated:"文档待同步",doc_conflict:"文档冲突",impl_decision:"实现自定",question:"疑问项"};
+  const stText = {open:"待处理",fixed:"已修复",wontfix:"不改",clarified:"已澄清",accepted_asis:"按现状",closed:"已关闭"};
+  return `<div class="st">
+      <h2>走查发现</h2><span class="sub">跨轮次稳定编号，状态演进即历史</span>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th style="width:52px">编号</th><th style="width:88px">类型</th><th style="width:66px">级别</th>
+        <th>标题</th><th style="width:240px">位置</th><th style="width:96px">处置</th>
+      </tr></thead>
+      <tbody>${r.findings.map(f=>`
+        <tr class="clickable" data-f="${esc(f.no)}">
+          <td><span class="f-no">${esc(f.no)}</span></td>
+          <td><span class="b b-soft">${typeText[f.type]||f.type}</span></td>
+          <td class="sev-${esc(f.sev)}">${esc(f.sev)}</td>
+          <td>${esc(f.title)}</td>
+          <td class="mono muted">${esc(f.loc)}</td>
+          <td class="nw"><span class="b ${f.status==="open"?"b-block":"b-pass"}">${stText[f.status]||f.status}</span>
+            ${f.statusText?`<div class="muted" style="font-size:10.5px;margin-top:3px">${esc(f.statusText)}</div>`:""}</td>
+        </tr>
+        <tr class="detail-row" id="fd-${esc(f.no)}" style="display:none"><td colspan="6">
+          <div class="detail-box">
+            <div class="kv">
+              <div class="k">口径出处</div><div class="v">${esc(f.basis)}</div>
+              <div class="k">应为</div><div class="v">${esc(f.expect)}</div>
+              <div class="k">实测</div><div class="v">${esc(f.actual)}</div>
+              <div class="k">影响</div><div class="v">${esc(f.impact)}</div>
+              <div class="k">建议</div><div class="v">${esc(f.suggest)}</div>
+            </div>
+          </div>
+        </td></tr>`).join("")}
+      </tbody>
+    </table></div>`;
+}
+
+/* --- 用例矩阵 --- */
+function paneMatrix(r){
+  const runs = r.runs;
+  return `<div class="st">
+      <h2>用例矩阵</h2><span class="sub">同一用例跨轮判定并列，点行看断言</span>
+      <div class="spacer"></div>
+      <div class="legend">
+        <span><i style="background:var(--pass)"></i>PASS</span>
+        <span><i style="background:var(--fail)"></i>FAIL</span>
+        <span><i style="background:var(--block)"></i>BLOCKED</span>
+        <span><i style="background:#b8b7b0"></i>NOT_RUN</span>
+      </div>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th style="width:56px">用例</th><th style="width:180px">接口/功能</th><th>场景与预期</th>
+        <th style="width:56px">类别</th><th style="width:46px">优先</th>
+        ${runs.map(x=>`<th style="width:96px" class="mono">R${x.round}</th>`).join("")}
+      </tr></thead>
+      <tbody>${r.cases.map(c=>{
+        const cells = runs.map(x=>{
+          const res = c.results.find(q=>q.run===x.round);
+          if(!res) return `<td class="muted">—</td>`;
+          return `<td class="nw">${vBadge(res.verdict)}${res.cost?`<div class="muted" style="font:400 10px/1.4 var(--mono);margin-top:3px">${res.cost}ms</div>`:""}</td>`;
+        }).join("");
+        return `<tr class="clickable" data-c="${esc(c.key)}">
+          <td class="mono">${esc(c.key)}</td>
+          <td class="mono" style="font-size:11px">${esc(c.scope)}</td>
+          <td><div style="font-weight:550">${esc(c.title)}</div>
+              <div class="muted" style="font-size:11.8px;margin-top:3px">${esc(c.expected)}</div></td>
+          <td class="muted" style="font-size:11px">${esc(c.cat)}</td>
+          <td class="mono muted">${esc(c.prio)}</td>
+          ${cells}
+        </tr>
+        <tr class="detail-row" id="cd-${esc(c.key)}" style="display:none"><td colspan="${5+runs.length}">
+          <div class="detail-box">
+            <div class="kv">
+              <div class="k">来源</div><div class="v">${esc(c.source)} · ${esc(c.sdRef)}</div>
+              <div class="k">预期</div><div class="v">${esc(c.expected)}</div>
+            </div>
+            ${c.results.map(q=>`<div class="kv">
+                <div class="k">R${q.run} 判定</div>
+                <div class="v">${vBadge(q.verdict)}
+                  ${q.cost?`<span class="muted" style="font:400 11px var(--mono);margin-left:8px">${q.cost}ms</span>`:""}
+                  <div style="margin-top:5px">${esc(q.assert)}</div>
+                  ${q.reason?`<div class="muted" style="margin-top:4px">归因 <b>${esc(q.owner||"-")}</b> · ${esc(q.reason)}</div>`:""}
+                </div>
+              </div>`).join("")}
+          </div>
+        </td></tr>`;
+      }).join("")}
+      </tbody>
+    </table></div>`;
+}
+
+/* --- 轮次对比 --- */
+function paneCompare(r){
+  if(r.runs.length<2){
+    return `<div class="empty">只有一轮（${esc(r.runs[0].runNo)}），复测后可对比。</div>`;
+  }
+  const a = r.runs[r.runs.length-2], b = r.runs[r.runs.length-1];
+  const rows = r.cases.map(c=>{
+    const x = c.results.find(q=>q.run===a.round), y = c.results.find(q=>q.run===b.round);
+    const from = x?x.verdict:"—", to = y?y.verdict:"—";
+    let cls = "", note = "";
+    if(from!==to){
+      if(to==="PASS"){ cls="chg-up"; note = from==="FAIL"?"缺陷修复":"补测通过"; }
+      else if(to==="FAIL"){ cls="chg-down"; note="回归失败"; }
+      else note = "状态变化";
+    }
+    return {c,from,to,cls,note};
+  });
+  const changed = rows.filter(x=>x.from!==x.to);
+  return `<div class="st"><h2>轮次对比</h2>
+      <span class="sub">R${a.round}（${esc(a.runNo)}） → R${b.round}（${esc(b.runNo)}）</span>
+      <div class="spacer"></div>
+      <span class="b ${changed.length?"b-accent":"b-pass"}">${changed.length} 条判定变化</span>
+    </div>
+    <div class="table-wrap"><table class="diff-table">
+      <thead><tr><th style="width:56px">用例</th><th>场景</th>
+        <th style="width:96px" class="mono">R${a.round}</th>
+        <th style="width:96px" class="mono">R${b.round}</th>
+        <th style="width:130px">变化</th></tr></thead>
+      <tbody>${rows.map(({c,from,to,cls,note})=>`
+        <tr><td class="mono">${esc(c.key)}</td><td>${esc(c.title)}</td>
+          <td>${from==="—"?`<span class="muted">—</span>`:vBadge(from)}</td>
+          <td>${to==="—"?`<span class="muted">—</span>`:vBadge(to)}</td>
+          <td class="chg ${cls}">${from===to?'<span class="muted">不变</span>':esc(note)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table></div>`;
+}
+
+/* --- 最终走查方案 --- */
+function paneScope(r){
+  const inS = r.scope.filter(s=>s.inScope), out = r.scope.filter(s=>!s.inScope);
+  const typeText = {api:"接口",feature:"功能",page:"页面",job:"定时任务",config:"配置项",mq:"消息"};
+  const card = s=>`<div class="scope ${s.inScope?"":"out"}">
+      <div class="s1">
+        <span class="b b-soft">${typeText[s.type]||s.type}</span>
+        <span class="code">${esc(s.code)}</span>
+        <span class="name">${esc(s.name)}</span>
+        ${s.service?`<span class="b b-soft">${esc(s.service)}</span>`:""}
+        ${s.inScope?"":`<span class="b b-block" style="margin-left:auto">不测</span>`}
+      </div>
+      ${s.entry?`<div class="s2">入口 ${esc(s.entry)}</div>`:""}
+      ${s.tables?`<div class="s2">涉及表 ${esc(s.tables)}</div>`:""}
+      ${s.skip?`<div class="s2" style="color:var(--block)">原因：${esc(s.skip)}</div>`:""}
+    </div>`;
+  return `<div class="st"><h2>最终走查方案</h2><span class="sub">范围项＋不测原因，就是这份需求的验收边界</span></div>
+    <div class="scope-grid">${inS.map(card).join("")}</div>
+    ${out.length?`<div class="st" style="margin-top:20px"><h2>明确不做</h2><span class="sub">不测必须留原因</span></div>
+      <div class="scope-grid">${out.map(card).join("")}</div>`:""}
+    <div class="st" style="margin-top:22px"><h2>测试数据登记</h2><span class="sub">造了什么、清没清</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>库</th><th>表</th><th style="width:70px">分片</th><th>数据键</th>
+        <th style="width:110px">前缀</th><th style="width:56px">行数</th><th>覆盖点</th><th style="width:80px">已清理</th></tr></thead>
+      <tbody>${r.datasets.map(d=>`<tr>
+        <td class="mono">${esc(d.db)}</td><td class="mono">${esc(d.table)}</td>
+        <td class="mono muted">${esc(d.shard)}</td><td class="mono">${esc(d.key)}</td>
+        <td class="mono">${esc(d.prefix)}</td><td class="mono">${d.rows}</td>
+        <td class="muted">${esc(d.keyword)}</td>
+        <td>${d.cleaned?`<span class="b b-pass">已清</span>`:`<span class="b b-block">保留</span>`}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+/* --- 证据 --- */
+function paneEvidence(r){
+  return `<div class="st"><h2>证据</h2><span class="sub">日志原文 / SQL 结果 / 响应报文 / 脚本，报告扔了证据还在</span></div>
+    <div class="ev-list">${r.evidence.map(e=>`
+      <div class="ev">
+        <div class="ev-h">
+          <span class="kind">${esc(e.kind)}</span>
+          <span class="t">${esc(e.title)}</span>
+          <span class="f">${esc(e.file)}</span>
+        </div>
+        <pre class="code">${esc(e.content)}</pre>
+      </div>`).join("")}</div>`;
+}
+
+/* --- 讨论 --- */
+function paneNotes(r){
+  const catText = { discuss:"讨论", decision:"决策", risk:"风险" };
+  const list = r.notes || [];
+  return `<div class="st">
+      <h2>讨论与决策</h2>
+      <span class="sub">人写的备注，与 AI 走查结论分开存；决策类会回流到需求结论与 finding 状态</span>
+    </div>
+    ${list.length ? `<div class="notes">${list.map(n=>`
+      <div class="note ${esc(n.cat)}">
+        <div class="n1">
+          <i class="av ${avCls(n.author)}">${esc(ini(n.author))}</i>
+          <span class="au">${esc(n.author)}</span>
+          <span class="cat">${esc(catText[n.cat]||n.cat)}</span>
+          <span class="tm">${esc(n.at)}</span>
+        </div>
+        <div class="body">${esc(n.text)}</div>
+      </div>`).join("")}</div>`
+    : `<div class="empty">暂无讨论。团队在评审时把口径分歧、决策结论记在这里，AI 的走查结论不被覆盖。</div>`}`;
+}
+
+/* --- 用例库（跨需求） --- */
+function renderLibrary(){
+  const map = new Map();
+  DATA.requirements.forEach(r=>r.cases.forEach(c=>{
+    const k = c.key;
+    if(!map.has(k)) map.set(k,{cases:[],results:[]});
+    const e = map.get(k); e.cases.push({r,c});
+    c.results.forEach(q=>e.results.push({...q, req:r.jira, caseTitle:c.title}));
+  }));
+  const rows = [];
+  DATA.requirements.forEach(r=>r.cases.forEach(c=>{
+    c.results.forEach(q=>{
+      const k = c.cat+"|"; // 按类别聚合更有意义
+      rows.push({cat:c.cat, verdict:q.verdict});
+    });
+  }));
+  const catAgg = {};
+  rows.forEach(x=>{
+    catAgg[x.cat] = catAgg[x.cat] || {pass:0,fail:0,blocked:0,notrun:0,total:0};
+    catAgg[x.cat].total++;
+    if(x.verdict==="PASS") catAgg[x.cat].pass++;
+    else if(x.verdict==="FAIL") catAgg[x.cat].fail++;
+    else if(x.verdict==="BLOCKED") catAgg[x.cat].blocked++;
+    else catAgg[x.cat].notrun++;
+  });
+  const catRows = Object.entries(catAgg).sort((a,b)=>b[1].total-a[1].total);
+  const allRuns = rows.length, allPass = rows.filter(x=>x.verdict==="PASS").length;
+
+  $("#main").innerHTML = `
+    <div class="req-head"><span class="jira">用例库</span><h1>跨需求用例沉淀</h1></div>
+    <div class="meta">
+      <div><span>用例执行总数</span>${allRuns}</div>
+      <div><span>整体通过率</span><b style="color:var(--pass)">${Math.round(allPass*1000/allRuns)/10}%</b></div>
+      <div><span>覆盖需求</span>${DATA.requirements.length}</div>
+    </div>
+    <div class="st" style="margin-top:24px"><h2>按场景类别</h2>
+      <span class="sub">同一类场景跨需求的通过率——这是「同类问题反复出现」的度量</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th style="width:150px">类别</th><th style="width:80px">执行次数</th>
+        <th>通过率</th><th style="width:220px">判定分布</th><th style="width:70px">FAIL</th><th style="width:80px">BLOCKED</th></tr></thead>
+      <tbody>${catRows.map(([cat,v])=>{
+        const rate = v.total? Math.round(v.pass*1000/v.total)/10 : 0;
+        return `<tr>
+          <td><span class="b b-soft">${esc(cat)}</span></td>
+          <td class="mono">${v.total}</td>
+          <td><div class="rate-cell"><div class="rate-track"><i style="width:${rate}%"></i></div><span>${rate}%</span></div></td>
+          <td><div class="bar">
+              <i class="bp" style="width:${v.pass*100/v.total}%"></i>
+              <i class="bf" style="width:${v.fail*100/v.total}%"></i>
+              <i class="bb" style="width:${v.blocked*100/v.total}%"></i>
+              <i class="bs" style="width:${v.notrun*100/v.total}%"></i></div></td>
+          <td class="mono ${v.fail?"chg-down":"muted"}">${v.fail}</td>
+          <td class="mono ${v.blocked?"chg-down":"muted"}">${v.blocked}</td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table></div>
+
+    <div class="st" style="margin-top:24px"><h2>全部用例执行</h2><span class="sub">点开可按需求/判定筛选的来源表</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th style="width:170px">需求</th><th style="width:56px">用例</th><th>场景</th>
+        <th style="width:110px">类别</th><th style="width:90px">判定</th><th style="width:90px">归因</th></tr></thead>
+      <tbody>${DATA.requirements.flatMap(r=>r.cases.flatMap(c=>c.results.map(q=>`<tr>
+          <td class="mono">${esc(r.jira)}</td><td class="mono">${esc(c.key)}</td>
+          <td>${esc(c.title)}</td><td class="muted">${esc(c.cat)}</td>
+          <td>${vBadge(q.verdict)}</td>
+          <td class="mono muted">${esc(q.owner||"-")}</td>
+        </tr>`))).join("")}</tbody>
+    </table></div>
+    <div class="foot-note">真实平台中本页读 <code>v_qa_case_history</code> / <code>v_qa_case_matrix</code>，可按 <code>tags</code> 的多值索引检索。</div>`;
+
+  $("#btn-lib").textContent = "返回需求";
+}
+
+/* ============ 交互绑定 ============ */
+function bindPane(){
+  document.querySelectorAll("#pane tr.clickable").forEach(tr=>{
+    tr.onclick = ()=>{
+      const id = tr.dataset.f ? "fd-"+tr.dataset.f : "cd-"+tr.dataset.c;
+      const row = document.getElementById(id);
+      if(!row) return;
+      row.style.display = row.style.display==="none" ? "table-row" : "none";
+    };
+  });
+}
+
+/* ============ 全局搜索（按 JIRA 号 / 需求名 / 用例 / 发现） ============ */
+function searchAll(qraw){
+  const s = String(qraw||"").trim().toLowerCase();
+  if(!s) return null;
+  const reqs = [], finds = [], cases = [];
+  DATA.requirements.forEach(r=>{
+    const rel = (r.related||[]).join(" ").toLowerCase();
+    const hay = [r.jira, r.title, r.customer, r.owner, (r.team||[]).join(" "), r.services.join(" ")]
+                .join(" ").toLowerCase();
+    let why = null;
+    if(r.jira.toLowerCase().includes(s))          why = "需求号命中";
+    else if(rel.includes(s))                      why = "关联需求号命中：" + (r.related||[]).join(" / ");
+    else if(hay.includes(s))                      why = "标题 / 客户 / 人员命中";
+    if(why) reqs.push({r, why});
+
+    (r.findings||[]).forEach(f=>{
+      if([f.no,f.title,f.basis,f.loc,f.actual].join(" ").toLowerCase().includes(s))
+        finds.push({r,f});
+    });
+    (r.cases||[]).forEach(c=>{
+      if([c.key,c.title,c.expected,c.scope,c.sdRef||""].join(" ").toLowerCase().includes(s))
+        cases.push({r,c});
+    });
+    (r.notes||[]).forEach(n=>{
+      if((n.text+" "+n.author).toLowerCase().includes(s)) finds.push({r,f:{no:"备注",title:n.text.slice(0,42)+"…",status:"note"}});
+    });
+  });
+  return {reqs, finds, cases};
+}
+
+const markIt = (text, q) => {
+  const t = String(text||""), i = t.toLowerCase().indexOf(String(q||"").toLowerCase());
+  if(!q || i < 0) return esc(t);
+  return esc(t.slice(0,i)) + "<mark>" + esc(t.slice(i, i+q.length)) + "</mark>" + esc(t.slice(i+q.length));
+};
+
+function renderSearch(){
+  const qEl = $("#q"), box = $("#sres");
+  const q = qEl.value;
+  const res = searchAll(q);
+  if(!res){ box.classList.remove("on"); box.innerHTML = ""; return; }
+  const total = res.reqs.length + res.finds.length + res.cases.length;
+  let html = "";
+  if(!total){
+    html = `<div class="none">没有命中「${esc(q)}」<br><span style="font-size:11.5px">可搜：JIRA 号（含关联号）、需求名、客户、人员、用例场景、走查发现</span></div>`;
+  }
+  if(res.reqs.length){
+    html += `<div class="grp">需求 ${res.reqs.length}</div>`;
+    html += res.reqs.map(({r,why})=>`
+      <div class="hit" data-jira="${esc(r.jira)}" data-tab="findings">
+        <div class="t">${markIt(r.jira + "　" + r.title, q)}</div>
+        <div class="s">${esc(r.customer)} · ${esc(r.statusText)} · ${esc(why)}</div>
+      </div>`).join("");
+  }
+  if(res.finds.length){
+    html += `<div class="grp">走查发现 ${res.finds.length}</div>`;
+    html += res.finds.slice(0,8).map(({r,f})=>`
+      <div class="hit" data-jira="${esc(r.jira)}" data-tab="findings">
+        <div class="t">${markIt(f.title, q)}</div>
+        <div class="s">${esc(r.jira)} · ${esc(f.no)} · ${esc(f.status)}</div>
+      </div>`).join("");
+  }
+  if(res.cases.length){
+    html += `<div class="grp">用例 ${res.cases.length}</div>`;
+    html += res.cases.slice(0,8).map(({r,c})=>`
+      <div class="hit" data-jira="${esc(r.jira)}" data-tab="matrix">
+        <div class="t">${markIt(c.key + "　" + c.title, q)}</div>
+        <div class="s">${esc(r.jira)} · ${esc(c.scope)} · ${esc(c.cat)}</div>
+      </div>`).join("");
+  }
+  box.innerHTML = html;
+  box.classList.add("on");
+}
+
+function closeSearch(){ const b=$("#sres"); if(b){ b.classList.remove("on"); b.innerHTML=""; } }
+
+const searchInit = () => {
+  const qEl = $("#q"), box = $("#sres");
+  if(!qEl) return;
+  qEl.addEventListener("input", renderSearch);
+  qEl.addEventListener("keydown", e=>{
+    if(e.key === "Escape"){ closeSearch(); qEl.blur(); }
+    if(e.key === "Enter"){
+      e.preventDefault();
+      const first = box.querySelector(".hit");
+      if(first) first.click();
+    }
+  });
+  box.addEventListener("click", e=>{
+    const hit = e.target.closest(".hit"); if(!hit) return;
+    state.view = "req";
+    state.jira = hit.dataset.jira;
+    state.tab  = hit.dataset.tab || "findings";
+    state.expanded.clear();
+    closeSearch(); qEl.value = "";
+    render();
+    window.scrollTo(0,0);
+  });
+  document.addEventListener("keydown", e=>{
+    if(e.key === "/" && document.activeElement !== qEl && !/input|textarea/i.test((document.activeElement||{}).tagName||"")){
+      e.preventDefault(); qEl.focus(); qEl.select();
+    }
+    if(e.key === "Escape") closeSearch();
+  });
+  document.addEventListener("click", e=>{ if(!e.target.closest(".search")) closeSearch(); });
+};
+
+/* ============ 渲染 ============ */
+function render(){
+  renderKpis(); renderNav(); renderMain();
+  $("#btn-lib").textContent = state.view==="library" ? "返回需求" : "用例库";
+}
+
+$("#btn-lib").onclick = ()=>{
+  if(state.view==="library"){ state.view="req"; }
+  else { state.view="library"; }
+  render();
+};
+
+render();
+searchInit();
+</script>
+</body>
+</html>

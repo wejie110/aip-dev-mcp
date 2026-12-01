@@ -8,7 +8,7 @@
 - 库：`10.18.8.157:3306/aip_qa`（MySQL 8.0.46）
 - 建库脚本：工程根目录 `sql/V1.x.0_*.sql`
 - 端口：看板 8899、qa MCP 8900、aip-dev MCP 8901
-- 方案：`桌面\HIAIP-走查测试平台\方案与蓝图.md`
+- 方案：`doc/qa/方案与蓝图.md`（平台总方案）
 
 ## 用法
 
@@ -110,7 +110,7 @@ qa-data/
 | `datasets` | 造了哪些测试数据、清没清 | 否 |
 | `notes` | 人写的讨论/决策（与 AI 结论分开存） | 否 |
 
-样例：`桌面\HIAIP-走查测试平台\demo\sample-run.json`
+样例：`doc/demo/sample-run.json`（配套说明 `doc/demo/README.md`）
 
 ## ingest 做了什么
 
