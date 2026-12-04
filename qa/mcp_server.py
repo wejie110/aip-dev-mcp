@@ -20,7 +20,14 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import Field
 
-from . import db, ingest as ing
+from . import db
+from . import ingest as ing
+
+try:  # mcp 2.x 有 ToolError；它的文本会原样传给客户端，普通异常不会
+    from mcp.server.mcpserver.exceptions import ToolError
+except Exception:  # pragma: no cover
+    class ToolError(Exception):
+        pass
 
 DATA_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "qa-data")
 
@@ -68,6 +75,23 @@ def _next_run_no(cur, jira):
 
 
 # ------------------------------------------------------------------ 工具实现
+
+def _run(fn, *args, **kwargs):
+    """调工具实现，把所有业务异常转成 ToolError。
+
+    mcp 2.3 的规则：抛普通 Exception 只会给客户端一句
+    "Error executing tool xxx"（原因留在服务端日志），只有 ToolError
+    的文本才会传给客户端。所以业务错误必须在这里转一次。
+    """
+    try:
+        return fn(*args, **kwargs)
+    except ToolError:
+        raise
+    except SystemExit as e:
+        raise ToolError(str(e)) from None
+    except Exception as e:
+        raise ToolError(str(e) or type(e).__name__) from None
+
 
 def tool_brief(jira: str, desc_md=None, design_md=None, desc_src=None):
     """补需求描述与设计摘要（markdown）。qa_start 不收这两段，必须单独调。"""
@@ -376,7 +400,7 @@ def build():
         code_version: Annotated[Optional[str], Field(default=None, description="分支@commit")] = None,
         run_title: Annotated[Optional[str], Field(default=None, description="本轮标题，如 第1轮·编码后走查+接口测试")] = None,
     ):
-        return tool_start(jira, title, author, scope_items, customer, version, services,
+        return _run(tool_start, jira, title, author, scope_items, customer, version, services,
                           category, None, env, code_version, run_title)
 
     @srv.tool(
@@ -393,7 +417,7 @@ def build():
         desc_src: Annotated[Optional[str], Field(
             default=None, description="来源标注，如 SD 20261201_HIAIP-8340_南非离线盘点.md")] = None,
     ):
-        return tool_brief(jira, desc_md, design_md, desc_src)
+        return _run(tool_brief, jira, desc_md, design_md, desc_src)
 
     @srv.tool(name="qa_case", description="记一条用例及其本次执行结果。同一 case_key 多次调用会追加为多次执行（如缓存 miss/hit 各一次）。非 PASS 必须给 fail_reason 和 fail_owner。")
     def _case(
@@ -415,7 +439,7 @@ def build():
         sd_ref: Annotated[Optional[str], Field(default=None, description="对应 SD 章节")] = None,
         tags: Annotated[Optional[list], Field(default=None, description='标签，如 ["缓存"]')] = None,
     ):
-        return tool_case(run_no, case_key, title, expected, verdict, scope_code, category,
+        return _run(tool_case, run_no, case_key, title, expected, verdict, scope_code, category,
                          priority, assertion, fail_reason, fail_owner, cost_ms, actual,
                          input_data, precondition, sd_ref, tags)
 
@@ -434,7 +458,7 @@ def build():
         suggestion: Annotated[Optional[str], Field(default=None, description="建议/修法")] = None,
         status: Annotated[Literal["open", "fixed", "wontfix", "clarified", "accepted_asis", "closed"], Field(default="open", description="处置状态")] = "open",
     ):
-        return tool_finding(run_no, finding_no, finding_type, title, severity, location,
+        return _run(tool_finding, run_no, finding_no, finding_type, title, severity, location,
                             basis, expectation, actual, impact, suggestion, status)
 
     @srv.tool(name="qa_finish", description="收尾并落库：自动算通过/失败/阻塞计数、生成 run.json 归档、写入平台。看完结果再调。")
@@ -443,15 +467,15 @@ def build():
         summary: Annotated[Optional[str], Field(default=None, description="本轮结论摘要（一两句）")] = None,
         verdict: Annotated[Optional[Literal["PASS", "FAIL", "BLOCKED", "MIXED", "NOT_RUN"]], Field(default=None, description="本轮总判定，不给则按用例结果自动推")] = None,
     ):
-        return tool_finish(run_no, summary, verdict)
+        return _run(tool_finish, run_no, summary, verdict)
 
     @srv.tool(name="qa_query", description="不带参数返回所有需求看板（状态/最近判定/通过率/未关闭发现）；带 jira 返回该需求的轮次与走查发现明细。")
     def _query(jira: Annotated[Optional[str], Field(default=None, description="需求号，如 HIAIP-8247")] = None):
-        return tool_query(jira)
+        return _run(tool_query, jira)
 
     @srv.tool(name="qa_search", description="全局搜索：JIRA 号（含合批的关联号）、需求名、用例场景、走查发现。")
     def _search(q: Annotated[str, Field(description="搜索词，如 8248 或 箱数")]):
-        return tool_search(q)
+        return _run(tool_search, q)
 
     @srv.tool(
         name="qa_replay",
@@ -462,7 +486,7 @@ def build():
         jira: Annotated[str, Field(description="JIRA 号，如 HIAIP-8247")],
         round_no: Annotated[int | None, Field(description="第几轮；不给则取最近一轮")] = None,
     ):
-        return tool_replay(jira, round_no)
+        return _run(tool_replay, jira, round_no)
 
     return srv
 
