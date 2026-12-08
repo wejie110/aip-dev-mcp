@@ -184,7 +184,7 @@ def api_requirement(jira):
 
     for e in evs:
         d["evidence"].append(dict(
-            kind=e["kind"], title=e["title"], file=e["file_path"],
+            id=e["id"], kind=e["kind"], title=e["title"], file=e["file_path"],
             content=e["content"], ownerType=e["owner_type"], ownerId=e["owner_id"],
             capturedAt=_dt(e["captured_at"]),
         ))
@@ -718,6 +718,54 @@ def serve(host="0.0.0.0", port=8899):
         except SystemExit as e:
             return JSONResponse({"error": str(e)}, status_code=400)
         return res
+
+    @app.get("/api/evidence/{eid}")
+    def _evidence(eid: int):
+        """读一条证据的正文：有内联 content 直接返回，有 file_path 就去 qa-data 里读文件。"""
+        conn = db.connect(autocommit=True)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT e.id, e.kind, e.title, e.content, e.file_path,
+                           r.jira_no, u.run_no
+                      FROM qa_evidence e
+                      JOIN qa_requirement r ON r.id = e.requirement_id
+                      LEFT JOIN qa_run u ON u.id = e.run_id
+                     WHERE e.id = %s""", (eid,))
+                row = cur.fetchone()
+        finally:
+            conn.close()
+        if not row:
+            return JSONResponse({"error": "证据不存在"}, status_code=404)
+
+        base = {"id": eid, "kind": row["kind"], "title": row["title"]}
+        if row["content"]:
+            return {**base, "source": "inline", "size": len(row["content"]),
+                    "content": row["content"], "truncated": False}
+
+        fp = (row["file_path"] or "").strip()
+        if not fp:
+            return JSONResponse({"error": "这条证据既没有内联内容也没有文件路径"}, status_code=404)
+        if not row["run_no"]:
+            return JSONResponse({"error": f"证据没挂轮次，无法定位文件：{fp}"}, status_code=404)
+
+        qa_root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "qa-data")
+        cand = os.path.realpath(os.path.join(qa_root, row["jira_no"], row["run_no"], fp))
+        # 防路径穿越：解析后必须仍在 qa-data 下
+        if not cand.startswith(os.path.realpath(qa_root) + os.sep):
+            return JSONResponse({"error": "非法路径"}, status_code=400)
+        if not os.path.isfile(cand):
+            return JSONResponse({"error": f"文件不存在：{fp}"}, status_code=404)
+
+        size = os.path.getsize(cand)
+        LIMIT = 200_000
+        try:
+            with open(cand, encoding="utf-8", errors="replace") as f:
+                text = f.read(LIMIT)
+        except Exception as e:
+            return JSONResponse({"error": f"读取失败：{e}"}, status_code=500)
+        return {**base, "source": "file", "path": fp, "size": size,
+                "truncated": size > LIMIT, "content": text}
 
     @app.get("/")
     def _index():

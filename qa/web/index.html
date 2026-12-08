@@ -154,6 +154,13 @@
   .ev-h .kind{font:600 10px/1 var(--mono);padding:3px 5px;border-radius:3px;background:#eceae4;color:var(--ink2)}
   .ev-h .t{font-size:12.5px;font-weight:550}
   .ev-h .f{margin-left:auto;font:400 10.5px/1 var(--mono);color:var(--ink3)}
+  /* 证据卡片：只有 file_path 的可以点开读原文 */
+  .ev.clickable{cursor:pointer;transition:border-color .12s}
+  .ev.clickable:hover{border-color:#cfccc4}
+  .ev .rd{font-size:10px;color:var(--accent);white-space:nowrap;
+    padding:3px 6px;border-radius:3px;background:var(--accent-soft)}
+  .ev-body{font-size:11.5px;color:var(--ink3);padding:9px 12px}
+  pre.code.ev-body{margin:0;max-height:420px;overflow:auto}
   .ev pre.code{border-radius:0;max-height:230px;overflow:auto}
   .scope-grid{display:grid;gap:9px}
   .scope{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:11px 13px}
@@ -484,6 +491,7 @@ const CN = {
   findType: { defect: "缺陷", non_blocking: "非阻断", doc_outdated: "文档待同步",
               doc_conflict: "文档冲突", impl_decision: "实现自定", question: "疑问项" },
   scope: { api: "接口", feature: "功能", page: "页面", job: "定时任务", config: "配置项", mq: "消息" },
+  evKind: { sql: "SQL 结果", resp: "响应报文", log: "日志", file: "文件", script: "脚本", screenshot: "截图" },
 };
 const bi = (m, k) => {
   if (!k) return '<span class="muted">—</span>';
@@ -977,6 +985,31 @@ function renderPane() {
       if (t3) t3.textContent = `${cs.length} 条用例 · 点此收起`;
     };
   });
+  // 证据：只有 file_path 的，点卡片读文件原文
+  p.querySelectorAll(".ev.clickable[data-eid]").forEach(el => {
+    el.onclick = async () => {
+      let box = el.querySelector(".ev-body");
+      if (!box) return;
+      if (box.dataset.loaded === "1") {
+        box.style.display = box.style.display === "none" ? "block" : "none";
+        return;
+      }
+      box.textContent = "读取中…";
+      try {
+        const d = await api(`/api/evidence/${el.dataset.eid}`);
+        const pre = document.createElement("pre");
+        pre.className = "code ev-body";
+        pre.dataset.loaded = "1";
+        pre.textContent = d.content +
+          (d.truncated ? `\n\n…（已截断，完整 ${d.size} 字节，见 ${d.path}）` : "");
+        box.replaceWith(pre);
+        el.classList.remove("clickable");
+        el.querySelector(".rd")?.remove();
+      } catch (err) {
+        box.textContent = "读取失败：" + err.message;
+      }
+    };
+  });
   bindNoteForm();
 }
 
@@ -1234,12 +1267,22 @@ function paneNotes(r) {
 
 function paneEvidence(r) {
   if (!r.evidence.length) return `<div class="empty">本轮未登记证据。</div>`;
-  return `<div class="st"><h2>证据</h2><span class="sub">日志原文 / SQL 结果 / 响应报文 / 脚本</span></div>
-    <div class="ev-list">${r.evidence.map(e => `<div class="ev">
-      <div class="ev-h"><span class="kind">${esc(e.kind)}</span><span class="t">${esc(e.title || "")}</span>
-        <span class="f">${esc(e.file || (e.ownerType === "finding" ? "挂在走查发现" : "挂在执行结果"))}</span></div>
-      ${e.content ? `<pre class="code">${esc(e.content)}</pre>` : ""}
-    </div>`).join("")}</div>`;
+  const item = e => {
+    const inline = !!e.content;
+    const where = e.file || (e.ownerType === "finding" ? "挂在走查发现" : "挂在执行结果");
+    return `<div class="ev${inline ? "" : " clickable"}"${inline ? "" : ` data-eid="${e.id}"`}>
+      <div class="ev-h"><span class="kind">${bi(CN.evKind, e.kind)}</span>
+        <span class="t">${esc(e.title || "")}</span>
+        <span class="f">${esc(where)}</span>
+        ${inline ? "" : '<span class="rd">点开读原文</span>'}</div>
+      ${inline ? `<pre class="code">${esc(e.content)}</pre>`
+               : `<div class="ev-body muted">文件：${esc(where)}　点卡片读取内容</div>`}
+    </div>`;
+  };
+  const nFile = r.evidence.filter(e => !e.content).length;
+  return `<div class="st"><h2>证据</h2><span class="sub">日志原文 / SQL 结果 / 响应报文 / 脚本${
+    nFile ? ` · 其中 ${nFile} 条要读文件，点开看` : ""}</span></div>
+    <div class="ev-list">${r.evidence.map(item).join("")}</div>`;
 }
 
 /* ============ P2：套模板 / 导出 / 复测清单（人工触发） ============ */
