@@ -162,6 +162,22 @@
   .scope .code{font:600 11.5px/1 var(--mono)}
   .scope .name{font-size:12.8px;font-weight:550}
   .scope .s2{margin-top:7px;font:400 11px/1.7 var(--mono);color:var(--ink3);word-break:break-all}
+  /* 范围项可展开：点卡片看它下面挂了哪些用例 */
+  .scope.clickable{cursor:pointer;transition:border-color .12s,background .12s}
+  .scope.clickable:hover{border-color:#cfccc4;background:#fff}
+  .scope.open{border-color:#d5cbc2;background:#fff}
+  .scope .s3{margin-top:8px;font-size:10.5px;color:var(--ink3);display:flex;gap:6px;align-items:center}
+  .scope .s3 .arw{display:inline-block;transition:transform .12s;color:var(--accent)}
+  .scope.open .s3 .arw{transform:rotate(90deg)}
+  .scase-wrap{margin:-2px 0 12px 22px;border-left:3px solid #d9c3bb;
+    padding:10px 0 4px 15px;background:linear-gradient(90deg,rgba(158,59,45,.03),transparent 60%)}
+  .scase-h{font-size:11.5px;color:var(--ink3);margin-bottom:6px;display:flex;gap:12px;
+    align-items:center;flex-wrap:wrap}
+  .scase{width:100%;border-collapse:collapse;font-size:11.5px}
+  .scase th{text-align:left;color:var(--ink3);font-weight:500;font-size:10.5px;
+    padding:4px 10px 4px 0;border-bottom:1px solid var(--line)}
+  .scase td{padding:5px 10px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  .scase tr:last-child td{border-bottom:0}
   .chg-up{color:var(--pass);font-weight:600}
   .chg-down{color:var(--fail);font-weight:600}
   .who{display:inline-flex;align-items:center;gap:5px}
@@ -940,6 +956,27 @@ function renderPane() {
       if (row) row.style.display = row.style.display === "none" ? "table-row" : "none";
     };
   });
+  // 最终走查方案：点范围项，就地展开它下面挂的用例
+  p.querySelectorAll(".scope.clickable").forEach(el => {
+    el.onclick = () => {
+      const t3 = el.querySelector(".t3");
+      const nx = el.nextElementSibling;
+      if (nx && nx.classList.contains("scase-wrap")) {
+        nx.remove(); el.classList.remove("open");
+        if (t3 && t3.dataset.hint) t3.textContent = t3.dataset.hint;
+        return;
+      }
+      const cs = (r.cases || []).filter(c => c.scope === el.dataset.scope);
+      if (!cs.length) return;
+      const wrap = document.createElement("div");
+      wrap.className = "scase-wrap";
+      wrap.innerHTML = renderScopeCases(cs);
+      el.after(wrap);
+      el.classList.add("open");
+      if (t3 && !t3.dataset.hint) t3.dataset.hint = t3.textContent;
+      if (t3) t3.textContent = `${cs.length} 条用例 · 点此收起`;
+    };
+  });
   bindNoteForm();
 }
 
@@ -1111,14 +1148,21 @@ function paneCompare(r) {
 function paneScope(r) {
   const inS = r.scope.filter(s => s.inScope), out = r.scope.filter(s => !s.inScope);
   const typeText = { api: "接口", feature: "功能", page: "页面", job: "定时任务", config: "配置项", mq: "消息" };
-  const card = s => `<div class="scope ${s.inScope ? "" : "out"}">
+  const card = s => {
+    const cs = (r.cases || []).filter(c => c.scope === s.code);
+    return `<div class="scope clickable ${s.inScope ? "" : "out"}" data-scope="${esc(s.code)}">
       <div class="s1"><span class="b b-soft">${bi(CN.scope, s.type)}</span>
         <span class="code">${esc(s.code)}</span><span class="name">${esc(s.name || "")}</span>
         ${s.service ? `<span class="b b-soft">${esc(s.service)}</span>` : ""}
         ${s.inScope ? "" : '<span class="b b-block" style="margin-left:auto">不测</span>'}</div>
       ${s.entry ? `<div class="s2">入口 ${esc(s.entry)}</div>` : ""}
       ${s.tables ? `<div class="s2">涉及表 ${esc(s.tables)}</div>` : ""}
-      ${s.skip ? `<div class="s2" style="color:var(--block)">原因：${esc(s.skip)}</div>` : ""}</div>`;
+      ${s.skip ? `<div class="s2" style="color:var(--block)">原因：${esc(s.skip)}</div>` : ""}
+      <div class="s3"><span class="arw">▸</span><span class="t3">${cs.length
+        ? `${cs.length} 条用例，点开看明细`
+        : `<span style="color:var(--block)">暂无对应用例</span>`}</span></div>
+    </div>`;
+  };
   return `<div class="st"><h2>最终走查方案</h2><span class="sub">范围项＋不测原因，就是这份需求的验收边界</span></div>
     <div class="scope-grid">${inS.map(card).join("") || '<div class="empty">未登记范围项</div>'}</div>
     ${out.length ? `<div class="st" style="margin-top:20px"><h2>明确不做</h2><span class="sub">不测必须留原因</span></div>
@@ -1132,6 +1176,27 @@ function paneScope(r) {
         <td class="muted">${esc(d.keyword || "-")}</td>
         <td>${d.cleaned ? '<span class="b b-pass">已清</span>' : '<span class="b b-block">保留</span>'}</td></tr>`).join("")}</tbody>
     </table></div>` : ""}`;
+}
+
+function renderScopeCases(cs) {
+  const lastV = c => {
+    const rs = (c.results || []).slice().sort((a, b) => (+b.run || 0) - (+a.run || 0));
+    return rs.length ? rs[0].verdict : null;
+  };
+  const cnt = {};
+  cs.forEach(c => { const v = lastV(c) || "NOT_RUN"; cnt[v] = (cnt[v] || 0) + 1; });
+  const stat = ["PASS", "FAIL", "BLOCKED", "NOT_RUN"].filter(k => cnt[k])
+    .map(k => `<span class="b ${VCLS[k] || ""}">${k} ${cnt[k]}</span>`).join(" ");
+  const rows = cs.map(c => {
+    const v = lastV(c);
+    return `<tr><td class="mono">${esc(c.key)}</td><td>${esc(c.title || "")}</td>
+      <td class="muted">${bi(CN.cat, c.cat)}</td><td class="mono">${esc(c.prio || "-")}</td>
+      <td>${v ? `<span class="b ${VCLS[v] || ""}">${v}</span>` : '<span class="muted">未执行</span>'}</td></tr>`;
+  }).join("");
+  return `<div class="scase-h">该范围项下 ${cs.length} 条用例 ${stat}</div>
+    <table class="scase"><thead><tr><th style="width:66px">编号</th><th>场景</th>
+      <th style="width:104px">类别</th><th style="width:54px">优先级</th>
+      <th style="width:92px">最近判定</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function paneNotes(r) {
