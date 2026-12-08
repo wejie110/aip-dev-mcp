@@ -121,6 +121,10 @@ def api_requirement(jira):
         conn.close()
 
     ev_by_id = {e["id"]: e for e in evs}
+    # 证据标题经常很笼统（「两表轨迹」「网关返回」），要靠关联对象才分得清是哪条用例/发现的
+    case_title = {c["case_key"]: c["title"] for c in cases}
+    cr_by_id = {c["id"]: c for c in cruns}
+    finding_by_id = {f["id"]: f for f in findings}
 
     d = dict(
         jira=r["jira_no"], related=_loads(r["related_jira"]), title=r["title"],
@@ -183,10 +187,22 @@ def api_requirement(jira):
         ))
 
     for e in evs:
+        label = None
+        if e["owner_type"] == "case_run":
+            cr = cr_by_id.get(e["owner_id"])
+            if cr:
+                t = case_title.get(cr.get("case_key"), "")
+                label = f"{cr.get('case_key')} {t}".strip()
+                if cr.get("run_no"):
+                    label = f"{label} @R{cr.get('round_no')}"
+        elif e["owner_type"] == "finding":
+            f = finding_by_id.get(e["owner_id"])
+            if f:
+                label = f"{f.get('finding_no')} {f.get('title') or ''}".strip()
         d["evidence"].append(dict(
             id=e["id"], kind=e["kind"], title=e["title"], file=e["file_path"],
             content=e["content"], ownerType=e["owner_type"], ownerId=e["owner_id"],
-            capturedAt=_dt(e["captured_at"]),
+            ownerLabel=label, capturedAt=_dt(e["captured_at"]),
         ))
     # 证据按 发现 → 用例执行 排序，便于阅读
     d["evidence"].sort(key=lambda x: (x["ownerType"] != "finding", x["ownerId"]))
