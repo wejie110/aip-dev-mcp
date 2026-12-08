@@ -994,25 +994,26 @@ function renderPane() {
   // 证据：只有 file_path 的，点卡片读文件原文
   p.querySelectorAll(".ev.clickable[data-eid]").forEach(el => {
     el.onclick = async () => {
-      let box = el.querySelector(".ev-body");
-      if (!box) return;
-      if (box.dataset.loaded === "1") {
-        box.style.display = box.style.display === "none" ? "block" : "none";
+      let pre = el.querySelector("pre.ev-body");
+      if (pre) {  // 已加载过：切换显示
+        pre.style.display = pre.style.display === "none" ? "block" : "none";
         return;
       }
-      box.textContent = "读取中…";
+      const holder = document.createElement("div");
+      holder.className = "ev-body muted";
+      holder.textContent = "读取中…";
+      el.appendChild(holder);
       try {
         const d = await api(`/api/evidence/${el.dataset.eid}`);
-        const pre = document.createElement("pre");
+        pre = document.createElement("pre");
         pre.className = "code ev-body";
-        pre.dataset.loaded = "1";
         pre.textContent = d.content +
           (d.truncated ? `\n\n…（已截断，完整 ${d.size} 字节，见 ${d.path}）` : "");
-        box.replaceWith(pre);
+        holder.replaceWith(pre);
         el.classList.remove("clickable");
         el.querySelector(".rd")?.remove();
       } catch (err) {
-        box.textContent = "读取失败：" + err.message;
+        holder.textContent = "读取失败：" + err.message;
       }
     };
   });
@@ -1284,8 +1285,7 @@ function paneEvidence(r) {
         ${e.ownerLabel ? `<span class="own" title="${esc(e.ownerLabel)}">← ${esc(e.ownerLabel)}</span>` : ""}
         <span class="f">${esc(where)}</span>
       </div>
-      ${inline ? `<pre class="code">${esc(e.content)}</pre>`
-               : `<div class="ev-body muted">点卡片读取原文</div>`}
+      ${inline ? `<pre class="code">${esc(e.content)}</pre>` : ""}
     </div>`;
   };
   const nFile = r.evidence.filter(e => !e.content).length;
