@@ -112,6 +112,22 @@ qa-data/
 
 样例：`doc/demo/sample-run.json`（配套说明 `doc/demo/README.md`）
 
+### 证据怎么放
+
+证据挂在**用例执行**（`cases[].runs[].evidence`）或**走查发现**（`findings[].evidence`）上，不是顶层键。每条二选一：
+
+| 方式 | 写什么 | 适合 |
+|---|---|---|
+| 内联 | `content: "..."` | 一段 SQL 输出、一条响应报文（几 KB） |
+| 文件 | `file: "evidence/xxx.txt"` | 整包日志、长脚本、截图；文件放 `qa-data/{JIRA}/{run_no}/evidence/` |
+
+**四条规矩**：
+
+1. **别让多条证据指向同一个文件**。看板点开会读整份文件，五条证据都指向 `param-build-run.txt` 就显示五遍全文，看着像重复登记。要切段落就给不同文件名（`param-build-run-p1.txt`），或者只登记一条、在 `title` 里写清范围。
+2. **`file` 写相对路径**，以 `evidence/` 开头；服务端拼成 `qa-data/{JIRA}/{run_no}/` + `file`。绝对路径或带 `../` 会被拒。
+3. **`kind` 只能是** `sql` / `resp` / `log` / `file` / `script` / `screenshot`。写错 `qa check` 不报，要等 ingest 报 `ck_ev_kind` 才被发现（整个 ingest 回滚）。
+4. **大文件别内联**。`content` 会一起入库到 `qa_evidence.content`，几十 MB 的日志会把库撑大；超过几十 KB 就走 `file`。看板读文件限 200KB，超出标"已截断"。
+
 ## ingest 做了什么
 
 1. **先校验**：枚举白名单、必填、`case_key` 唯一、`scope_code` 必须能在 `scope_items` 找到、
