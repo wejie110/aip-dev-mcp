@@ -511,7 +511,8 @@ const vBadge = v => {
 };
 
 const state = { view: "req", jira: null, tab: "brief", data: null, list: [],
-                groups: [], ungrouped: 0, groupMode: "none", collapsed: new Set() };
+                groups: [], ungrouped: 0, groupMode: "none", collapsed: new Set(),
+                showRetired: false };
 
 const STATUS_OPTS = [
   ["draft", "草稿"], ["design_done", "设计完成"], ["reviewing", "走查中"], ["fixing", "待修复"],
@@ -954,6 +955,18 @@ function markTab() {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
 }
 
+// 已废弃用例默认不参与矩阵/对比展示：它们描述的场景已被新口径取代，留着只会让矩阵越滚越长
+const activeCases = (r) => (r.cases || []).filter(c => state.showRetired || c.active !== false);
+const retiredCount = (r) => (r.cases || []).filter(c => c.active === false).length;
+const retiredToggle = (r) => retiredCount(r)
+  ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+       <input type="checkbox" id="showRetired" ${state.showRetired ? "checked" : ""}> 显示已废弃（${retiredCount(r)}）</label>`
+  : "";
+function bindRetired() {
+  const cb = $("#showRetired");
+  if (cb) cb.onchange = () => { state.showRetired = cb.checked; renderPane(); };
+}
+
 function renderPane() {
   const r = state.data, p = $("#pane");
   if (state.tab === "brief") p.innerHTML = paneBrief(r);
@@ -980,7 +993,7 @@ function renderPane() {
         if (t3 && t3.dataset.hint) t3.textContent = t3.dataset.hint;
         return;
       }
-      const cs = (r.cases || []).filter(c => c.scope === el.dataset.scope);
+      const cs = activeCases(r).filter(c => c.scope === el.dataset.scope);
       if (!cs.length) return;
       const wrap = document.createElement("div");
       wrap.className = "scase-wrap";
@@ -1018,6 +1031,7 @@ function renderPane() {
     };
   });
   bindNoteForm();
+  bindRetired();
 }
 
 /* 讨论录入：唯一的人写入口（只写 qa_note） */
@@ -1121,12 +1135,12 @@ function paneFindings(r) {
 
 function paneMatrix(r) {
   const runs = r.runs;
-  return `<div class="st"><h2>用例矩阵</h2><span class="sub">同一用例跨轮判定并列，点行看断言</span></div>
+  return `<div class="st"><h2>用例矩阵</h2><span class="sub">同一用例跨轮判定并列，点行看断言</span><div class="spacer"></div>${retiredToggle(r)}</div>
     <div class="table-wrap"><table>
       <thead><tr><th style="width:56px">用例</th><th style="width:180px">接口/功能</th><th>场景与预期</th>
         <th style="width:56px">类别</th><th style="width:46px">优先</th>
         ${runs.map(x => `<th style="width:96px" class="mono">R${x.round}</th>`).join("")}</tr></thead>
-      <tbody>${r.cases.map(c => {
+      <tbody>${activeCases(r).map(c => {
     const cells = runs.map(x => {
       const res = (c.results || []).find(q => q.run === x.round);
       if (!res) return `<td class="muted">—</td>`;
@@ -1157,7 +1171,10 @@ function paneMatrix(r) {
 function paneCompare(r) {
   if (r.runs.length < 2) return `<div class="empty">只有一轮（${esc(r.runs[0].runNo)}），复测后可对比。</div>`;
   const a = r.runs[r.runs.length - 2], b = r.runs[r.runs.length - 1];
-  const rows = r.cases.map(c => {
+  // 只比这两轮实际跑过的用例：两侧都没有判定的行留着只会是一排「—」
+  const rows = activeCases(r)
+    .filter(c => (c.results || []).some(q => q.run === a.round || q.run === b.round))
+    .map(c => {
     const x = (c.results || []).find(q => q.run === a.round);
     const y = (c.results || []).find(q => q.run === b.round);
     const from = x ? x.verdict : "—", to = y ? y.verdict : "—";
@@ -1172,6 +1189,7 @@ function paneCompare(r) {
   const changed = rows.filter(x => x.from !== x.to);
   return `<div class="st"><h2>轮次对比</h2>
       <span class="sub">R${a.round} → R${b.round}</span><div class="spacer"></div>
+      ${retiredToggle(r)}
       <span class="b ${changed.length ? "b-soft" : "b-pass"}">${changed.length} 条判定变化</span></div>
     <div class="table-wrap"><table>
       <thead><tr><th style="width:56px">用例</th><th>场景</th>
@@ -1189,7 +1207,7 @@ function paneScope(r) {
   const inS = r.scope.filter(s => s.inScope), out = r.scope.filter(s => !s.inScope);
   const typeText = { api: "接口", feature: "功能", page: "页面", job: "定时任务", config: "配置项", mq: "消息" };
   const card = s => {
-    const cs = (r.cases || []).filter(c => c.scope === s.code);
+    const cs = activeCases(r).filter(c => c.scope === s.code);
     return `<div class="scope clickable ${s.inScope ? "" : "out"}" data-scope="${esc(s.code)}">
       <div class="s1"><span class="b b-soft">${bi(CN.scope, s.type)}</span>
         <span class="code">${esc(s.code)}</span><span class="name">${esc(s.name || "")}</span>

@@ -491,7 +491,11 @@ def build():
     return srv
 
 
-def run(host="0.0.0.0", port=8900):
+def run(host="0.0.0.0", port=8900, transport="streamable-http"):
     srv = build()
+    if transport == "stdio":
+        # stdio 下 stdout 是 JSON-RPC 通道，不能 print 任何东西
+        srv.run()
+        return
     print(f"MCP 已启动： http://{host}:{port}/mcp   （给组员的 agent 用）")
     srv.run(transport="streamable-http", host=host, port=port)

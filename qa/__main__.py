@@ -192,7 +192,7 @@ def cmd_serve(args):
 
 def cmd_mcp(args):
     from . import mcp_server
-    mcp_server.run(args.host, args.port)
+    mcp_server.run(args.host, args.port, args.transport)
     return 0
 
 
@@ -227,6 +227,9 @@ def main(argv=None):
     pm = sub.add_parser("mcp", help="启动 MCP 服务（给组员的 agent 接入，默认 8900）")
     pm.add_argument("--host", default="0.0.0.0")
     pm.add_argument("--port", type=int, default=8900)
+    pm.add_argument("--transport", default="streamable-http",
+                    choices=["streamable-http", "stdio"],
+                    help="传输方式：streamable-http（默认，给组员连 URL）/ stdio（本机 Hermes 拉起子进程）")
     pm.set_defaults(func=cmd_mcp)
 
     pisd = sub.add_parser("import-sd", help="从 SD 文档导入用例与测试范围（人工触发）")

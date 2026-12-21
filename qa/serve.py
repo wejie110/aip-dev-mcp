@@ -183,7 +183,7 @@ def api_requirement(jira):
             key=c["case_key"], scope=c["scope_code"], title=c["title"],
             cat=c["category"], prio=c["priority"], expected=c["expected"],
             precondition=c["precondition"], source=c["source"], sdRef=c["sd_ref"],
-            tags=_loads(c["tags"]), results=results,
+            tags=_loads(c["tags"]), active=bool(c["is_active"]), results=results,
         ))
 
     for e in evs:
